@@ -57,6 +57,23 @@ const formatDate = (date) => {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 };
 
+const parseLocalDate = (dateStr) => {
+  if (!dateStr) return null;
+  const s = String(dateStr).slice(0, 10);
+  const parts = s.split('-');
+  if (parts.length === 3) {
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? null : d;
+};
+
+const toYMD = (date) => {
+  if (!date) return '';
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export default function LecturerScheduleView({ onBackHome }) {
   const { user, logout } = useAuth();
 
@@ -106,6 +123,34 @@ export default function LecturerScheduleView({ onBackHome }) {
     const end = addDays(currentWeekStart, 6);
     return `${formatDate(currentWeekStart)} - ${formatDate(end)}`;
   }, [currentWeekStart]);
+
+  const currentWeekYMD = useMemo(() => toYMD(currentWeekStart), [currentWeekStart]);
+
+  // Danh sách các tuần thuộc học kỳ đang chọn để nhảy nhanh
+  const semesterWeeks = useMemo(() => {
+    const hk = hocKyList.find(item => item.MaHocKy === selectedHocKy);
+    if (!hk?.NgayBatDau || !hk?.NgayKetThuc) return [];
+
+    const startDate = parseLocalDate(hk.NgayBatDau);
+    const endDate = parseLocalDate(hk.NgayKetThuc);
+    if (!startDate || !endDate || startDate > endDate) return [];
+
+    const weeks = [];
+    let cursor = getMondayOfWeek(startDate);
+    let weekNum = 1;
+
+    while (cursor <= endDate && weekNum <= 60) {
+      const weekEnd = addDays(cursor, 6);
+      weeks.push({
+        weekNum,
+        value: toYMD(cursor),
+        label: `Tuần ${weekNum} (${formatDate(cursor).slice(0, 5)} - ${formatDate(weekEnd)})`
+      });
+      cursor = addDays(cursor, 7);
+      weekNum++;
+    }
+    return weeks;
+  }, [hocKyList, selectedHocKy]);
 
   // 1. Fetch Học Kỳ List
   useEffect(() => {
@@ -210,10 +255,36 @@ export default function LecturerScheduleView({ onBackHome }) {
     fetchCaNghiCount();
   }, [fetchSchedule, fetchCaNghiCount]);
 
-  // Handlers for week navigation
+  // Handlers for week navigation & semester jump
   const handlePrevWeek = () => setCurrentWeekStart(prev => addDays(prev, -7));
   const handleNextWeek = () => setCurrentWeekStart(prev => addDays(prev, 7));
   const handleCurrentWeek = () => setCurrentWeekStart(getMondayOfWeek(new Date()));
+
+  const handleJumpToWeek = (ymd) => {
+    const parsed = parseLocalDate(ymd);
+    if (parsed) {
+      setCurrentWeekStart(getMondayOfWeek(parsed));
+    }
+  };
+
+  const handleHocKyChange = (maHocKy) => {
+    setSelectedHocKy(maHocKy);
+    const hk = hocKyList.find(item => item.MaHocKy === maHocKy);
+    if (hk?.NgayBatDau && hk?.NgayKetThuc) {
+      const startDate = parseLocalDate(hk.NgayBatDau);
+      const endDate = parseLocalDate(hk.NgayKetThuc);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      if (startDate && endDate) {
+        if (today >= startDate && today <= endDate) {
+          setCurrentWeekStart(getMondayOfWeek(today));
+        } else {
+          setCurrentWeekStart(getMondayOfWeek(startDate));
+        }
+      }
+    }
+  };
 
   // Handlers for class clicks & actions
   const handleCardClick = (item) => {
@@ -559,7 +630,7 @@ export default function LecturerScheduleView({ onBackHome }) {
               <select
                 className="lec-select"
                 value={selectedHocKy}
-                onChange={e => setSelectedHocKy(e.target.value)}
+                onChange={e => handleHocKyChange(e.target.value)}
               >
                 {hocKyList.map(hk => (
                   <option key={hk.MaHocKy} value={hk.MaHocKy}>
@@ -598,6 +669,32 @@ export default function LecturerScheduleView({ onBackHome }) {
               >
                 Tuần hiện tại
               </button>
+
+              {semesterWeeks.length > 0 && (
+                <select
+                  className="lec-week-jump-select"
+                  value={semesterWeeks.some(w => w.value === currentWeekYMD) ? currentWeekYMD : ''}
+                  onChange={(e) => {
+                    if (e.target.value) handleJumpToWeek(e.target.value);
+                  }}
+                  title="Chọn nhanh theo tuần của học kỳ"
+                >
+                  <option value="" disabled>Chọn tuần học kỳ...</option>
+                  {semesterWeeks.map(w => (
+                    <option key={w.value} value={w.value}>{w.label}</option>
+                  ))}
+                </select>
+              )}
+
+              <input
+                type="date"
+                className="lec-week-date-input"
+                value={currentWeekYMD}
+                onChange={(e) => {
+                  if (e.target.value) handleJumpToWeek(e.target.value);
+                }}
+                title="Chọn ngày bất kỳ (kể cả năm trước) để nhảy tới tuần tương ứng"
+              />
             </div>
           </div>
 

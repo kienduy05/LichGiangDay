@@ -19,6 +19,7 @@ export default function PhanCongAutoModal({
 }) {
   const [step, setStep] = useState('CONFIG'); // 'CONFIG' | 'PREVIEW'
   const [scope, setScope] = useState('ONLY_UNASSIGNED'); // 'ONLY_UNASSIGNED' | 'REASSIGN_ALL'
+  const [preferSameBuilding, setPreferSameBuilding] = useState(true);
   const [loading, setLoading] = useState(false);
   const [applying, setApplying] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -56,7 +57,8 @@ export default function PhanCongAutoModal({
     try {
       const data = await apiPreviewAutoAssign({
         maHocKy,
-        scope
+        scope,
+        preferSameBuilding
       });
       setPreviewData(data);
       setStep('PREVIEW');
@@ -203,6 +205,32 @@ export default function PhanCongAutoModal({
               </div>
             </div>
 
+            {/* Tùy chọn gom tòa nhà */}
+            <div
+              className={`pcgv-scope-card ${preferSameBuilding ? 'active' : ''}`}
+              style={{ marginTop: '0.75rem', marginBottom: '0.75rem', cursor: 'pointer' }}
+              onClick={() => setPreferSameBuilding(prev => !prev)}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', paddingTop: '2px' }}>
+                <input
+                  type="checkbox"
+                  checked={preferSameBuilding}
+                  onChange={(e) => setPreferSameBuilding(e.target.checked)}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ width: '16px', height: '16px', accentColor: '#4f46e5', cursor: 'pointer' }}
+                />
+              </div>
+              <div className="pcgv-scope-content">
+                <div className="pcgv-scope-head">
+                  <span className="scope-name">Ưu tiên gom tòa nhà (hạn chế chuyển tòa ở 2 ca liền kề)</span>
+                  <span className="scope-tag tag-safe">Khuyên dùng</span>
+                </div>
+                <p className="scope-desc">
+                  Ưu tiên xếp giảng viên dạy cùng tòa nhà trong ngày, đặc biệt tránh 2 ca sát nhau (Ca 1→2 sáng hoặc Ca 3→4 chiều) phải di chuyển giữa 2 tòa nhà khác nhau (VD: A8 → A4).
+                </p>
+              </div>
+            </div>
+
             {/* Các ràng buộc cam kết */}
             <div className="pcgv-auto-rules-box">
               <div className="rules-title">
@@ -223,7 +251,7 @@ export default function PhanCongAutoModal({
                   <strong>Không trùng lịch:</strong> Tuyệt đối không trùng Thứ, Tiết và khoảng thời gian diễn ra học phần.
                 </li>
                 <li>
-                  <strong>Cân bằng tải (Fair Workload):</strong> Ưu tiên gán cho giảng viên có số tiết dạy trong tuần đang thấp hơn để san đều khối lượng công việc.
+                  <strong>Cân bằng tải & Gom tòa nhà:</strong> Ưu tiên gán cho giảng viên có số tiết dạy thấp hơn và không phải chuyển tòa nhà giữa 2 ca liền kề.
                 </li>
               </ul>
             </div>
@@ -270,6 +298,22 @@ export default function PhanCongAutoModal({
                   </div>
                 </div>
               )}
+
+              <div className={`pcgv-preview-sum-card ${(previewData.summary?.totalAdjacentBuildingSwitches || 0) > 0 ? 'warning' : 'info'}`}>
+                <div className="sum-icon">
+                  <Clock size={24} />
+                </div>
+                <div>
+                  <div className="sum-val">
+                    {previewData.summary?.totalAdjacentBuildingSwitches || 0} lượt chuyển tòa
+                  </div>
+                  <div className="sum-desc">
+                    {(previewData.summary?.totalAdjacentBuildingSwitches || 0) === 0
+                      ? 'Không có giảng viên nào phải đổi tòa giữa 2 ca liền kề'
+                      : 'Số lượt phải chuyển tòa giữa 2 ca sát giờ (do ràng buộc chuyên môn/trùng lịch)'}
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Sub-tabs điều hướng kết quả */}
@@ -323,6 +367,30 @@ export default function PhanCongAutoModal({
                             <td>
                               <div style={{ fontWeight: 600, color: '#1e293b' }}>{gv.hoTen}</div>
                               <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{gv.email || gv.maGiangVien}</div>
+                              {gv.adjacentBuildingSwitches > 0 && (
+                                <div
+                                  style={{
+                                    marginTop: '4px',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    padding: '2px 7px',
+                                    borderRadius: '6px',
+                                    background: '#fffbeb',
+                                    border: '1px solid #fde68a',
+                                    color: '#b45309',
+                                    fontSize: '0.72rem',
+                                    fontWeight: 600
+                                  }}
+                                  title={(gv.buildingSwitchDetails || []).map(d => `${d.thuLabel}: ${d.fromTiet} (${d.fromBuilding}) → ${d.toTiet} (${d.toBuilding})`).join('\n')}
+                                >
+                                  <AlertTriangle size={11} />
+                                  <span>
+                                    Chuyển tòa ca liền kề ({gv.adjacentBuildingSwitches}):{' '}
+                                    {(gv.buildingSwitchDetails || []).slice(0, 2).map(d => `${d.thuLabel} ${d.fromBuilding}→${d.toBuilding}`).join(', ')}
+                                  </span>
+                                </div>
+                              )}
                             </td>
                             <td style={{ textAlign: 'center' }}>
                               <span className="pcgv-tag-classes">{gv.assignedClassesCount} lớp</span>

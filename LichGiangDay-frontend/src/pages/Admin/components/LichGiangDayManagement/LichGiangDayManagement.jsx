@@ -68,6 +68,18 @@ const addDays = (d, days) => {
   return result;
 };
 
+// Helper: Parse YYYY-MM-DD safely to local Date
+const parseLocalDate = (dateStr) => {
+  if (!dateStr) return null;
+  const s = String(dateStr).slice(0, 10);
+  const parts = s.split('-');
+  if (parts.length === 3) {
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? null : d;
+};
+
 export default function LichGiangDayManagement() {
   const { user } = useAuth();
 
@@ -156,6 +168,35 @@ export default function LichGiangDayManagement() {
     const endIso = toInputDateFormat(addDays(currentWeekStart, 6));
     return `${toDisplayDateFormat(startIso)} - ${toDisplayDateFormat(endIso)}`;
   }, [currentWeekStart]);
+
+  const currentWeekYMD = useMemo(() => toInputDateFormat(currentWeekStart), [currentWeekStart]);
+
+  // Danh sách tuần thuộc học kỳ đang chọn để nhảy nhanh
+  const semesterWeeks = useMemo(() => {
+    const hk = hocKyList.find(item => item.MaHocKy === selectedHocKy);
+    if (!hk?.NgayBatDau || !hk?.NgayKetThuc) return [];
+
+    const startDate = parseLocalDate(hk.NgayBatDau);
+    const endDate = parseLocalDate(hk.NgayKetThuc);
+    if (!startDate || !endDate || startDate > endDate) return [];
+
+    const weeks = [];
+    let cursor = getMondayOfWeek(startDate);
+    let weekNum = 1;
+
+    while (cursor <= endDate && weekNum <= 60) {
+      const startIso = toInputDateFormat(cursor);
+      const endIso = toInputDateFormat(addDays(cursor, 6));
+      weeks.push({
+        weekNum,
+        value: startIso,
+        label: `Tuần ${weekNum} (${toDisplayDateFormat(startIso).slice(0, 5)} - ${toDisplayDateFormat(endIso)})`
+      });
+      cursor = addDays(cursor, 7);
+      weekNum++;
+    }
+    return weeks;
+  }, [hocKyList, selectedHocKy]);
 
   // Đặt khoảng ngày mặc định khi mount
   useEffect(() => {
@@ -311,6 +352,38 @@ export default function LichGiangDayManagement() {
     setActiveDatePreset('CUSTOM');
   };
 
+  const handleJumpToWeek = (ymd) => {
+    const parsed = parseLocalDate(ymd);
+    if (!parsed) return;
+    const monday = getMondayOfWeek(parsed);
+    const sunday = addDays(monday, 6);
+    setCurrentWeekStart(monday);
+    setTuNgay(toInputDateFormat(monday));
+    setDenNgay(toInputDateFormat(sunday));
+    setActiveDatePreset('CUSTOM');
+  };
+
+  const handleHocKyChange = (maHocKy) => {
+    setSelectedHocKy(maHocKy);
+    const hk = hocKyList.find(item => item.MaHocKy === maHocKy);
+    if (hk?.NgayBatDau && hk?.NgayKetThuc) {
+      const startDate = parseLocalDate(hk.NgayBatDau);
+      const endDate = parseLocalDate(hk.NgayKetThuc);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      if (startDate && endDate) {
+        const target = (today >= startDate && today <= endDate) ? today : startDate;
+        const monday = getMondayOfWeek(target);
+        const sunday = addDays(monday, 6);
+        setCurrentWeekStart(monday);
+        setTuNgay(toInputDateFormat(monday));
+        setDenNgay(toInputDateFormat(sunday));
+        setActiveDatePreset((today >= startDate && today <= endDate) ? 'THIS_WEEK' : 'CUSTOM');
+      }
+    }
+  };
+
   const handleCardClick = (item) => {
     setSelectedItemForModal(item);
     setIsDetailModalOpen(true);
@@ -335,7 +408,7 @@ export default function LichGiangDayManagement() {
         scopedBoMonId={scopedBoMonId}
         departmentFullName={departmentFullName}
         selectedHocKy={selectedHocKy}
-        setSelectedHocKy={setSelectedHocKy}
+        setSelectedHocKy={handleHocKyChange}
         selectedKhoaId={selectedKhoaId}
         setSelectedKhoaId={setSelectedKhoaId}
         selectedBoMonId={selectedBoMonId}
@@ -354,6 +427,9 @@ export default function LichGiangDayManagement() {
         handleSetDatePreset={handleSetDatePreset}
         handlePrevWeek={handlePrevWeek}
         handleNextWeek={handleNextWeek}
+        handleJumpToWeek={handleJumpToWeek}
+        currentWeekYMD={currentWeekYMD}
+        semesterWeeks={semesterWeeks}
         weekRangeDisplay={weekRangeDisplay}
         viewMode={effectiveViewMode}
         setViewMode={(newMode) => {

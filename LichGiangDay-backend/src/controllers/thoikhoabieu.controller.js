@@ -444,7 +444,7 @@ class ThoiKhoaBieuController {
         });
       }
 
-      const { maHocKy, scope } = req.body;
+      const { maHocKy, scope, preferSameBuilding } = req.body;
       const maBoMon = (req.user?.role === 'ADMIN' && req.body.maBoMon)
         ? req.body.maBoMon
         : req.user.username;
@@ -452,7 +452,8 @@ class ThoiKhoaBieuController {
       const result = await ThoiKhoaBieuService.autoAssignLecturersPreview({
         maHocKy,
         maBoMon,
-        scope: scope || 'ONLY_UNASSIGNED'
+        scope: scope || 'ONLY_UNASSIGNED',
+        preferSameBuilding: preferSameBuilding !== false
       });
 
       return res.status(200).json({

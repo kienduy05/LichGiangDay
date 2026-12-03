@@ -443,6 +443,27 @@ html, body {
   background: #dbeafe;
 }
 
+.lec-week-jump-select,
+.lec-week-date-input {
+  height: 30px;
+  padding: 0 0.5rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.lec-week-jump-select:focus,
+.lec-week-date-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
 /* Stats Strip */
 .lec-stats-strip {
   display: flex;
