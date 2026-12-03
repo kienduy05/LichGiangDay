@@ -44,6 +44,9 @@ export default function LichGiangDayFilterBar({
   handleSetDatePreset,
   handlePrevWeek,
   handleNextWeek,
+  handleJumpToWeek,
+  currentWeekYMD = '',
+  semesterWeeks = [],
   weekRangeDisplay = '',
 
   // View mode
@@ -329,6 +332,32 @@ export default function LichGiangDayFilterBar({
                 <ChevronRight size={16} />
               </button>
             </div>
+
+            {semesterWeeks.length > 0 && (
+              <select
+                className="lgd-week-jump-select"
+                value={semesterWeeks.some(w => w.value === currentWeekYMD) ? currentWeekYMD : ''}
+                onChange={(e) => {
+                  if (e.target.value && handleJumpToWeek) handleJumpToWeek(e.target.value);
+                }}
+                title="Chọn nhanh theo tuần của học kỳ"
+              >
+                <option value="" disabled>Chọn tuần học kỳ...</option>
+                {semesterWeeks.map(w => (
+                  <option key={w.value} value={w.value}>{w.label}</option>
+                ))}
+              </select>
+            )}
+
+            <input
+              type="date"
+              className="lgd-week-date-input"
+              value={currentWeekYMD}
+              onChange={(e) => {
+                if (e.target.value && handleJumpToWeek) handleJumpToWeek(e.target.value);
+              }}
+              title="Chọn ngày bất kỳ (kể cả năm trước) để nhảy tới tuần tương ứng"
+            />
           </div>
 
           {/* Search Box & 4 Perspective View Modes */}

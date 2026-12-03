@@ -3316,7 +3316,7 @@ class ThoiKhoaBieuService {
   //     - Quét tuyệt đối không trùng Thứ, Tiết, Ngày
   //     - Cân bằng tải đều giờ dạy giữa các giảng viên
   // ================================================================
-  static autoAssignLecturersPreview = async ({ maHocKy, maBoMon, scope = 'ONLY_UNASSIGNED' } = {}) => {
+  static autoAssignLecturersPreview = async ({ maHocKy, maBoMon, scope = 'ONLY_UNASSIGNED', preferSameBuilding = true } = {}) => {
     if (!maHocKy || !maHocKy.trim()) {
       throw new Error('Vui lòng chọn Học kỳ.');
     }
@@ -3383,7 +3383,7 @@ class ThoiKhoaBieuService {
       throw new Error(`Không tìm thấy lớp học phần nào của Bộ môn '${cleanMaBoMon}' trong học kỳ '${cleanMaHocKy}'.`);
     }
 
-    // 4. Lấy toàn bộ lịch TKB của các lớp này
+    // 4. Lấy toàn bộ lịch TKB của các lớp này (kèm thông tin Tòa nhà)
     const [schedules] = await db.query(`
       SELECT
         tkb.MaThoiKhoaBieu,
@@ -3392,12 +3392,15 @@ class ThoiKhoaBieuService {
         tkb.MaTiet,
         tt.TenTiet,
         ph.TenPhong,
+        ph.MaToaNha,
+        tn.TenToaNha,
         tkb.NgayBatDau,
         tkb.NgayKetThuc
       FROM ThoiKhoaBieu tkb
       JOIN LopHocPhan lhp ON tkb.MaLopHocPhan = lhp.MaLopHocPhan
       JOIN TietHoc tt ON tkb.MaTiet = tt.MaTiet
       LEFT JOIN PhongHoc ph ON tkb.MaPhong = ph.MaPhong
+      LEFT JOIN ToaNha tn ON ph.MaToaNha = tn.MaToaNha
       WHERE lhp.MaHocKy = ? AND lhp.MaBoMon = ?
       ORDER BY tkb.ThuTrongTuan ASC, tkb.MaTiet ASC
     `, [cleanMaHocKy, cleanMaBoMon]);
@@ -3472,9 +3475,12 @@ class ThoiKhoaBieuService {
         assignedFamilies: [],
         totalPeriodsPerWeek: 0,
         busySlots: [],
+        buildingSwitches: [],
         qualifiedSubjects: gvSubjectsMap[gv.MaGiangVien] || []
       };
     }
+
+    const thuLabels = { 2: 'Thứ 2', 3: 'Thứ 3', 4: 'Thứ 4', 5: 'Thứ 5', 6: 'Thứ 6', 7: 'Thứ 7', 8: 'Chủ nhật' };
 
     // Helper kiểm tra giao nhau giữa 2 khoảng thời gian Date
     const isDateOverlap = (startA, endA, startB, endB) => {
@@ -3504,6 +3510,63 @@ class ThoiKhoaBieuService {
       return { conflict: false };
     };
 
+    // Helper đánh giá chi phí di chuyển tòa nhà (2 ca liền kề cùng buổi khác tòa: 1<->2 sáng, 3<->4 chiều)
+    const isAdjacentSameSession = (t1, t2) => {
+      const a = Number(t1);
+      const b = Number(t2);
+      const minT = Math.min(a, b);
+      const maxT = Math.max(a, b);
+      return (minT === 1 && maxT === 2) || (minT === 3 && maxT === 4);
+    };
+
+    const evaluateBuildingMovement = (newSlots, busySlots) => {
+      let adjacentDiffCount = 0;
+      let sameDayDiffCount = 0;
+      let sameBuildingBonus = 0;
+      const adjacentDetails = [];
+      const seenPairs = new Set();
+
+      for (const nSlot of newSlots) {
+        if (!nSlot.MaToaNha) continue;
+        for (const bSlot of busySlots) {
+          if (!bSlot.MaToaNha) continue;
+          if (nSlot.ThuTrongTuan !== bSlot.ThuTrongTuan) continue;
+          if (!isDateOverlap(nSlot.NgayBatDau, nSlot.NgayKetThuc, bSlot.NgayBatDau, bSlot.NgayKetThuc)) continue;
+
+          if (nSlot.MaToaNha !== bSlot.MaToaNha) {
+            if (isAdjacentSameSession(nSlot.MaTiet, bSlot.MaTiet)) {
+              const firstSlot = Number(bSlot.MaTiet) < Number(nSlot.MaTiet) ? bSlot : nSlot;
+              const secondSlot = Number(bSlot.MaTiet) < Number(nSlot.MaTiet) ? nSlot : bSlot;
+              const pairKey = `${nSlot.ThuTrongTuan}_${firstSlot.MaTiet}_${firstSlot.MaToaNha}_${secondSlot.MaTiet}_${secondSlot.MaToaNha}`;
+              if (!seenPairs.has(pairKey)) {
+                seenPairs.add(pairKey);
+                adjacentDiffCount++;
+                adjacentDetails.push({
+                  thu: nSlot.ThuTrongTuan,
+                  thuLabel: thuLabels[nSlot.ThuTrongTuan] || `Thứ ${nSlot.ThuTrongTuan}`,
+                  fromTiet: firstSlot.TenTiet || `Ca ${firstSlot.MaTiet}`,
+                  fromBuilding: firstSlot.TenToaNha || firstSlot.MaToaNha,
+                  toTiet: secondSlot.TenTiet || `Ca ${secondSlot.MaTiet}`,
+                  toBuilding: secondSlot.TenToaNha || secondSlot.MaToaNha
+                });
+              }
+            } else {
+              sameDayDiffCount++;
+            }
+          } else {
+            sameBuildingBonus++;
+          }
+        }
+      }
+
+      return {
+        adjacentDiffCount,
+        sameDayDiffCount,
+        sameBuildingBonus,
+        adjacentDetails
+      };
+    };
+
     const assignments = [];
     const unassignedDetails = [];
     const familiesToAssign = [];
@@ -3528,6 +3591,8 @@ class ThoiKhoaBieuService {
       if (fam.isLocked) {
         if (fam.existingLecturerId && gvState[fam.existingLecturerId]) {
           const gv = gvState[fam.existingLecturerId];
+          const mv = evaluateBuildingMovement(fam.schedules, gv.busySlots);
+          if (mv.adjacentDetails.length > 0) gv.buildingSwitches.push(...mv.adjacentDetails);
           gv.totalPeriodsPerWeek += famPeriods;
           gv.assignedFamilies.push(fam.familyKey);
           gv.busySlots.push(...fam.schedules);
@@ -3561,6 +3626,8 @@ class ThoiKhoaBieuService {
       // TH3: Chế độ ONLY_UNASSIGNED và cụm này đã có GV được gán
       if (scope === 'ONLY_UNASSIGNED' && fam.existingLecturerId && gvState[fam.existingLecturerId]) {
         const gv = gvState[fam.existingLecturerId];
+        const mv = evaluateBuildingMovement(fam.schedules, gv.busySlots);
+        if (mv.adjacentDetails.length > 0) gv.buildingSwitches.push(...mv.adjacentDetails);
         gv.totalPeriodsPerWeek += famPeriods;
         gv.assignedFamilies.push(fam.familyKey);
         gv.busySlots.push(...fam.schedules);
@@ -3601,8 +3668,6 @@ class ThoiKhoaBieuService {
     });
 
     // 9. Vòng lặp phân công từng Family
-    const thuLabels = { 2: 'Thứ 2', 3: 'Thứ 3', 4: 'Thứ 4', 5: 'Thứ 5', 6: 'Thứ 6', 7: 'Thứ 7', 8: 'Chủ nhật' };
-
     for (const fam of familiesToAssign) {
       const candidateGvIds = qualifiedGvsByMon[fam.maMonHoc] || [];
 
@@ -3649,24 +3714,40 @@ class ThoiKhoaBieuService {
         continue;
       }
 
-      // Chọn ứng viên tối ưu nhất: Min-Workload Greedy
-      // 1. Tải tiết/tuần thấp nhất
-      // 2. Số lớp đã nhận ít nhất
-      // 3. Tên theo bảng chữ cái
-      eligibleCandidates.sort((a, b) => {
-        if (a.totalPeriodsPerWeek !== b.totalPeriodsPerWeek) {
-          return a.totalPeriodsPerWeek - b.totalPeriodsPerWeek;
-        }
-        if (a.assignedClasses.length !== b.assignedClasses.length) {
-          return a.assignedClasses.length - b.assignedClasses.length;
-        }
-        return a.hoTen.localeCompare(b.hoTen);
+      // Chọn ứng viên tối ưu nhất: Min-Workload Greedy + Hạn chế chuyển tòa ở 2 ca liền kề
+      const W_ADJACENT_BUILDING = 12;
+      const W_SAMEDAY_BUILDING = 3;
+      const W_SAME_BUILDING_BONUS = 1;
+
+      const candidateEvaluations = eligibleCandidates.map(gv => {
+        const mv = evaluateBuildingMovement(fam.schedules, gv.busySlots);
+        const cost = preferSameBuilding
+          ? gv.totalPeriodsPerWeek
+            + mv.adjacentDiffCount * W_ADJACENT_BUILDING
+            + mv.sameDayDiffCount * W_SAMEDAY_BUILDING
+            - mv.sameBuildingBonus * W_SAME_BUILDING_BONUS
+          : gv.totalPeriodsPerWeek;
+        return { gv, mv, cost };
       });
 
-      const chosenGv = eligibleCandidates[0];
+      candidateEvaluations.sort((a, b) => {
+        if (a.cost !== b.cost) return a.cost - b.cost;
+        if (a.gv.totalPeriodsPerWeek !== b.gv.totalPeriodsPerWeek) {
+          return a.gv.totalPeriodsPerWeek - b.gv.totalPeriodsPerWeek;
+        }
+        if (a.gv.assignedClasses.length !== b.gv.assignedClasses.length) {
+          return a.gv.assignedClasses.length - b.gv.assignedClasses.length;
+        }
+        return a.gv.hoTen.localeCompare(b.gv.hoTen);
+      });
+
+      const { gv: chosenGv, mv: chosenMovement } = candidateEvaluations[0];
       const famPeriods = fam.schedules.length * 3;
 
-      // Cập nhật tải & slot bận của GV
+      // Cập nhật tải, chuyển tòa & slot bận của GV
+      if (chosenMovement.adjacentDetails.length > 0) {
+        chosenGv.buildingSwitches.push(...chosenMovement.adjacentDetails);
+      }
       chosenGv.totalPeriodsPerWeek += famPeriods;
       chosenGv.assignedFamilies.push(fam.familyKey);
       chosenGv.busySlots.push(...fam.schedules);
@@ -3704,7 +3785,9 @@ class ThoiKhoaBieuService {
         totalPeriodsPerWeek: gv.totalPeriodsPerWeek,
         assignedFamiliesCount: gv.assignedFamilies.length,
         qualifiedSubjectsCount: gv.qualifiedSubjects.length,
-        assignedSubjects: Array.from(assignedSubjSet)
+        assignedSubjects: Array.from(assignedSubjSet),
+        adjacentBuildingSwitches: gv.buildingSwitches.length,
+        buildingSwitchDetails: gv.buildingSwitches
       };
     });
 
@@ -3717,11 +3800,13 @@ class ThoiKhoaBieuService {
     const assignedClassesCount = assignments.length;
     const unassignedScheduledClassesCount = scheduledClassesCount - assignedClassesCount;
     const completionRate = scheduledClassesCount > 0 ? Math.round((assignedClassesCount / scheduledClassesCount) * 100) : 0;
+    const totalAdjacentBuildingSwitches = lecturerStats.reduce((sum, g) => sum + (g.adjacentBuildingSwitches || 0), 0);
 
     return {
       maHocKy: cleanMaHocKy,
       maBoMon: cleanMaBoMon,
       scope,
+      preferSameBuilding: Boolean(preferSameBuilding),
       summary: {
         totalClasses,
         scheduledClassesCount,
@@ -3730,7 +3815,8 @@ class ThoiKhoaBieuService {
         assignedClassesCount,
         unassignedScheduledClassesCount,
         unassignedFamiliesCount: unassignedDetails.length,
-        completionRate
+        completionRate,
+        totalAdjacentBuildingSwitches
       },
       lecturerStats,
       assignments,

@@ -86,12 +86,12 @@ export const apiUnassignLecturerFromClass = async (maLopHocPhan) => {
 };
 
 /** 7. Chạy mô phỏng Phân công giảng viên tự động (Preview) */
-export const apiPreviewAutoAssign = async ({ maHocKy, scope = 'ONLY_UNASSIGNED' } = {}) => {
+export const apiPreviewAutoAssign = async ({ maHocKy, scope = 'ONLY_UNASSIGNED', preferSameBuilding = true } = {}) => {
   const url = `${API_BASE_URL}/thoikhoabieu/bomon/auto-assign/preview`;
   const response = await fetch(url, {
     method: 'POST',
     headers: getAuthHeaders(),
-    body: JSON.stringify({ maHocKy, scope })
+    body: JSON.stringify({ maHocKy, scope, preferSameBuilding })
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.message || 'Chạy thuật toán phân công tự động thất bại.');
