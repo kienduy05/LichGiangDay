@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../../../../context/AuthContext';
 import {
   UserCheck, BookOpen, CheckCircle2, AlertTriangle, Users,
@@ -10,7 +10,10 @@ import {
   apiGetLecturerAvailability,
   apiGetBomonWorkloadSummary,
   apiAssignLecturerToClass,
-  apiUnassignLecturerFromClass
+  apiUnassignLecturerFromClass,
+  apiGetFamilyAvailability,
+  apiAssignLecturerToFamily,
+  apiUnassignLecturerFromFamily
 } from '../../../../utils/apiPhanCongGiangVien';
 
 import PhanCongClassList from './PhanCongClassList';
@@ -39,8 +42,10 @@ export default function PhanCongGiangVienManagement() {
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [loadingClasses, setLoadingClasses] = useState(false);
 
-  // Active class & Inspector state
+  // Active class/family & Inspector state
+  const [viewGroupMode, setViewGroupMode] = useState('FAMILY'); // 'FAMILY' | 'CLASS'
   const [selectedClass, setSelectedClass] = useState(null);
+  const [selectedFamilyKey, setSelectedFamilyKey] = useState(null);
   const [availabilityData, setAvailabilityData] = useState(null);
   const [loadingAvailability, setLoadingAvailability] = useState(false);
   const [assigning, setAssigning] = useState(false);
@@ -108,6 +113,62 @@ export default function PhanCongGiangVienManagement() {
     fetchClasses();
   }, [fetchClasses]);
 
+  // Gom nhóm các lớp thành Cụm lớp gia đình (Class Family)
+  const families = useMemo(() => {
+    const map = new Map();
+    for (const cls of classes) {
+      const fKey = cls.familyKey || String(cls.MaLopHocPhan || '').replace(/\.([a-zA-Z0-9_]+)\)$/, ')');
+      if (!map.has(fKey)) {
+        map.set(fKey, {
+          familyKey: fKey,
+          MaMonHoc: cls.MaMonHoc,
+          TenMonHoc: cls.TenMonHoc,
+          SoTinChi: cls.SoTinChi || 3,
+          NgayBatDau: cls.NgayBatDau,
+          NgayKetThuc: cls.NgayKetThuc,
+          classes: []
+        });
+      }
+      map.get(fKey).classes.push(cls);
+    }
+
+    return Array.from(map.values()).map(fam => {
+      const assignable = fam.classes.filter(c => c.hasSchedule || c.LoaiHoc === 'TH');
+      const unlockedAssignable = assignable.filter(c => !c.isLocked && c.TrangThaiPhanCong !== 'Locked');
+      const lockedCount = fam.classes.filter(c => c.isLocked || c.TrangThaiPhanCong === 'Locked').length;
+      const assignedClasses = assignable.filter(c => c.isAssigned && c.MaGiangVien);
+      const uniqueGvIds = Array.from(new Set(assignedClasses.map(c => c.MaGiangVien)));
+      const uniqueGvNames = Array.from(new Set(assignedClasses.map(c => c.TenGiangVien).filter(Boolean)));
+      const maxStudents = Math.max(...fam.classes.map(c => c.SiSoDangKy || c.SiSoDuKien || 0), 0);
+
+      const isAllLocked = fam.classes.length > 0 && lockedCount === fam.classes.length;
+      const isAllAssigned = assignable.length > 0 && assignedClasses.length === assignable.length;
+      const isPartiallyAssigned = assignedClasses.length > 0 && assignedClasses.length < assignable.length;
+      const isMixedLecturers = uniqueGvIds.length > 1;
+
+      return {
+        ...fam,
+        maxStudents,
+        assignableCount: assignable.length,
+        unlockedAssignableCount: unlockedAssignable.length,
+        lockedCount,
+        isAllLocked,
+        isAllAssigned,
+        isPartiallyAssigned,
+        isMixedLecturers,
+        hasAnyAssignable: assignable.length > 0,
+        commonLecturerId: uniqueGvIds.length === 1 && isAllAssigned ? uniqueGvIds[0] : null,
+        commonLecturerName: uniqueGvNames.length === 1 ? uniqueGvNames[0] : null,
+        assignedLecturerNames: uniqueGvNames
+      };
+    });
+  }, [classes]);
+
+  const selectedFamily = useMemo(() => {
+    if (!selectedFamilyKey) return null;
+    return families.find(f => f.familyKey === selectedFamilyKey) || null;
+  }, [families, selectedFamilyKey]);
+
   // 3. Khi chọn 1 lớp học phần -> Tải dữ liệu quét trùng lịch & khả dụng của GV (lớp TH phân công được kể cả chưa có TKB)
   const fetchAvailability = useCallback(async (cls) => {
     if (!cls || (!cls.hasSchedule && cls.LoaiHoc !== 'TH')) {
@@ -126,9 +187,44 @@ export default function PhanCongGiangVienManagement() {
     }
   }, []);
 
+  const fetchFamilyAvailability = useCallback(async (fam) => {
+    if (!fam || !selectedHocKy || !fam.hasAnyAssignable) {
+      setAvailabilityData(null);
+      return;
+    }
+    setLoadingAvailability(true);
+    try {
+      const res = await apiGetFamilyAvailability({
+        maHocKy: selectedHocKy,
+        familyKey: fam.familyKey
+      });
+      setAvailabilityData(res);
+    } catch (err) {
+      console.error('Lỗi kiểm tra khả dụng GV cho cụm lớp:', err);
+      setAvailabilityData(null);
+    } finally {
+      setLoadingAvailability(false);
+    }
+  }, [selectedHocKy]);
+
   const handleSelectClass = (cls) => {
     setSelectedClass(cls);
     fetchAvailability(cls);
+  };
+
+  const handleSelectFamily = (fam) => {
+    setSelectedFamilyKey(fam.familyKey);
+    fetchFamilyAvailability(fam);
+  };
+
+  const handleViewGroupModeChange = (mode) => {
+    setViewGroupMode(mode);
+    setAvailabilityData(null);
+    if (mode === 'FAMILY' && selectedFamily) {
+      fetchFamilyAvailability(selectedFamily);
+    } else if (mode === 'CLASS' && selectedClass) {
+      fetchAvailability(selectedClass);
+    }
   };
 
   // 4. Tải dữ liệu Tải giảng dạy (Tab 2)
@@ -195,6 +291,64 @@ export default function PhanCongGiangVienManagement() {
       }
     } catch (err) {
       setErrorMsg(err.message || 'Lỗi khi hủy phân công giảng viên.');
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  // 6b. Hành động: Phân công Giảng viên cho CẢ CỤM LỚP
+  const handleAssignFamily = async (familyKey, maGiangVien, allowOverride = false) => {
+    setAssigning(true);
+    setSuccessMsg('');
+    setErrorMsg('');
+    try {
+      const res = await apiAssignLecturerToFamily({
+        maHocKy: selectedHocKy,
+        familyKey,
+        maGiangVien,
+        allowOverride
+      });
+      const meta = res.metadata || {};
+      setSuccessMsg(
+        `Đã phân công ${meta.tenGiangVien} cho cụm ${familyKey} (${meta.updatedCount || 0} lớp${meta.skippedLockedCount ? `, giữ nguyên ${meta.skippedLockedCount} lớp đã khóa` : ''})!`
+      );
+      setTimeout(() => setSuccessMsg(''), 4500);
+
+      await fetchClasses();
+      await fetchFamilyAvailability({ familyKey, hasAnyAssignable: true });
+      if (activeTab === 'WORKLOAD') {
+        fetchWorkload();
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Lỗi khi phân công giảng viên theo cụm lớp.');
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  // 6c. Hành động: Hủy phân công Giảng viên cho CẢ CỤM LỚP
+  const handleUnassignFamily = async (familyKey) => {
+    setAssigning(true);
+    setSuccessMsg('');
+    setErrorMsg('');
+    try {
+      const res = await apiUnassignLecturerFromFamily({
+        maHocKy: selectedHocKy,
+        familyKey
+      });
+      const meta = res.metadata || {};
+      setSuccessMsg(
+        `Đã hủy phân công cụm ${familyKey} (${meta.updatedCount || 0} lớp${meta.skippedLockedCount ? `, giữ nguyên ${meta.skippedLockedCount} lớp đã khóa` : ''}).`
+      );
+      setTimeout(() => setSuccessMsg(''), 4500);
+
+      await fetchClasses();
+      await fetchFamilyAvailability({ familyKey, hasAnyAssignable: true });
+      if (activeTab === 'WORKLOAD') {
+        fetchWorkload();
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Lỗi khi hủy phân công theo cụm lớp.');
     } finally {
       setAssigning(false);
     }
@@ -385,8 +539,13 @@ export default function PhanCongGiangVienManagement() {
       {/* ─── 3. TAB 1: WORKSPACE (SPLIT-PANE) ─── */}
       {activeTab === 'WORKSPACE' && (
         <div className="pcgv-workspace">
-          {/* Cột trái: Master Class List */}
+          {/* Cột trái: Master Class / Family List */}
           <PhanCongClassList
+            viewGroupMode={viewGroupMode}
+            onViewGroupModeChange={handleViewGroupModeChange}
+            families={families}
+            selectedFamily={selectedFamily}
+            onSelectFamily={handleSelectFamily}
             classes={classes}
             selectedClass={selectedClass}
             onSelectClass={handleSelectClass}
@@ -400,11 +559,15 @@ export default function PhanCongGiangVienManagement() {
 
           {/* Cột phải: Inspector & Conflict Engine */}
           <PhanCongInspector
+            viewGroupMode={viewGroupMode}
+            selectedFamily={selectedFamily}
             selectedClass={selectedClass}
             availabilityData={availabilityData}
             loadingAvailability={loadingAvailability}
             onAssign={handleAssign}
             onUnassign={handleUnassign}
+            onAssignFamily={handleAssignFamily}
+            onUnassignFamily={handleUnassignFamily}
             onPreviewSchedule={handlePreviewSchedule}
             assigning={assigning}
           />

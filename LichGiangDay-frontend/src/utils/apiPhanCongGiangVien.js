@@ -110,3 +110,44 @@ export const apiApplyAutoAssign = async ({ maHocKy, assignments = [] } = {}) => 
   if (!response.ok) throw new Error(data.message || 'Áp dụng phân công tự động thất bại.');
   return data.metadata;
 };
+
+/** 9. Quét khả dụng GV cho cả Cụm lớp gia đình */
+export const apiGetFamilyAvailability = async ({ maHocKy, familyKey }) => {
+  const params = new URLSearchParams({ maHocKy, familyKey });
+  const url = `${API_BASE_URL}/thoikhoabieu/bomon/family-availability?${params.toString()}`;
+  const response = await fetch(url, { headers: getAuthHeaders() });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Không thể kiểm tra khả dụng giảng viên cho cụm lớp.');
+  return data.metadata;
+};
+
+/** 10. Phân công Giảng viên cho cả Cụm lớp */
+export const apiAssignLecturerToFamily = async ({ maHocKy, familyKey, maGiangVien, allowOverride = false }) => {
+  const url = `${API_BASE_URL}/thoikhoabieu/bomon/assign-family`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ maHocKy, familyKey, maGiangVien, allowOverride })
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    const error = new Error(data.message || 'Phân công giảng viên cho cụm lớp thất bại.');
+    error.conflictDetails = data.conflictDetails;
+    error.statusCode = response.status;
+    throw error;
+  }
+  return data;
+};
+
+/** 11. Hủy phân công Giảng viên cho cả Cụm lớp */
+export const apiUnassignLecturerFromFamily = async ({ maHocKy, familyKey }) => {
+  const url = `${API_BASE_URL}/thoikhoabieu/bomon/unassign-family`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ maHocKy, familyKey })
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Hủy phân công cụm lớp thất bại.');
+  return data;
+};
