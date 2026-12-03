@@ -154,7 +154,7 @@ export default function PhanCongClassList({
             >
               <div className="pcgv-item-header">
                 <span className="pcgv-item-title">
-                  {fam.TenMonHoc || fam.classes[0]?.TenLopHocPhan || fam.familyKey}
+                  {fam.familyTitle || fam.classes[0]?.TenLopHocPhan || fam.TenMonHoc || fam.familyKey}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
                   {uniqueTypes.map(tp => (

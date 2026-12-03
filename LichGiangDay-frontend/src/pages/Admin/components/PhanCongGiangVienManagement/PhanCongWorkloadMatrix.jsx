@@ -80,7 +80,10 @@ export default function PhanCongWorkloadMatrix({
                   <tr key={gv.MaGiangVien}>
                     <td>
                       <div style={{ fontWeight: 700, color: '#0f172a' }}>{gv.HoTen}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{gv.Email || gv.MaGiangVien}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                        {gv.Email || gv.MaGiangVien}
+                        {gv.TenBoMon ? ` • ${gv.TenBoMon}` : ''}
+                      </div>
                     </td>
 
                     <td style={{ textAlign: 'center', fontWeight: 700, color: '#1e293b' }}>

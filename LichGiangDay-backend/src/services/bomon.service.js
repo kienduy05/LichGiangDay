@@ -13,6 +13,7 @@ class BoMonService {
         bm.TenBoMon,
         bm.MaKhoa,
         bm.MaTruongBoMon,
+        bm.LaBoMonKhoa,
         k.TenKhoa,
         gv.HoTen         AS TenTruongBoMon,
         COUNT(DISTINCT gv2.MaGiangVien)  AS SoGiangVien,
@@ -31,7 +32,7 @@ class BoMonService {
     }
 
     sql += `
-      GROUP BY bm.MaBoMon, bm.TenBoMon, bm.MaKhoa, bm.MaTruongBoMon,
+      GROUP BY bm.MaBoMon, bm.TenBoMon, bm.MaKhoa, bm.MaTruongBoMon, bm.LaBoMonKhoa,
                k.TenKhoa, gv.HoTen
       ORDER BY bm.MaKhoa ASC, bm.MaBoMon ASC
     `;
@@ -50,6 +51,7 @@ class BoMonService {
         bm.TenBoMon,
         bm.MaKhoa,
         bm.MaTruongBoMon,
+        bm.LaBoMonKhoa,
         k.TenKhoa,
         gv.HoTen AS TenTruongBoMon
       FROM BoMon bm
@@ -102,9 +104,10 @@ class BoMonService {
    * Tạo mới Bộ môn.
    * MaTruongBoMon luôn = NULL khi tạo mới.
    */
-  static create = async ({ maBoMon, tenBoMon, maKhoa }) => {
+  static create = async ({ maBoMon, tenBoMon, maKhoa, laBoMonKhoa = false }) => {
     // Chuẩn hóa MaBoMon
     const normalizedMa = maBoMon.trim().toUpperCase();
+    const isFacultyRole = Boolean(laBoMonKhoa);
 
     // Kiểm tra trùng mã
     const [existing] = await db.query(
@@ -124,19 +127,32 @@ class BoMonService {
       throw new Error(`Không tìm thấy khoa có mã '${maKhoa}'.`);
     }
 
+    // Ràng buộc 1 Khoa chỉ có tối đa 1 Bộ môn đóng vai trò Khoa
+    if (isFacultyRole) {
+      const [existingFacultyRole] = await db.query(
+        `SELECT MaBoMon, TenBoMon FROM BoMon WHERE MaKhoa = ? AND LaBoMonKhoa = 1 LIMIT 1`,
+        [maKhoa.trim()]
+      );
+      if (existingFacultyRole.length > 0) {
+        throw new Error(
+          `Khoa '${maKhoa.trim()}' đã có bộ môn đóng vai trò Khoa là '${existingFacultyRole[0].TenBoMon}' (${existingFacultyRole[0].MaBoMon}). Mỗi khoa chỉ được chọn 1 bộ môn đại diện.`
+        );
+      }
+    }
+
     await db.query(
-      `INSERT INTO BoMon (MaBoMon, TenBoMon, MaKhoa, MaTruongBoMon) VALUES (?, ?, ?, NULL)`,
-      [normalizedMa, tenBoMon.trim(), maKhoa.trim()]
+      `INSERT INTO BoMon (MaBoMon, TenBoMon, MaKhoa, MaTruongBoMon, LaBoMonKhoa) VALUES (?, ?, ?, NULL, ?)`,
+      [normalizedMa, tenBoMon.trim(), maKhoa.trim(), isFacultyRole ? 1 : 0]
     );
 
     return await this.getById(normalizedMa);
   };
 
   /**
-   * Cập nhật TenBoMon và/hoặc MaKhoa của Bộ môn.
+   * Cập nhật TenBoMon, MaKhoa và/hoặc LaBoMonKhoa của Bộ môn.
    * Trả thêm cờ `warnTruongBoMon` khi đổi Khoa mà bộ môn đang có Trưởng.
    */
-  static update = async (maBoMon, { tenBoMon, maKhoa }) => {
+  static update = async (maBoMon, { tenBoMon, maKhoa, laBoMonKhoa }) => {
     const existing = await this.getById(maBoMon);
     if (!existing) {
       throw new Error(`Không tìm thấy bộ môn có mã '${maBoMon}'.`);
@@ -154,9 +170,33 @@ class BoMonService {
       }
     }
 
+    const nextFacultyRole = laBoMonKhoa !== undefined ? Boolean(laBoMonKhoa) : Boolean(existing.LaBoMonKhoa);
+
+    if (nextFacultyRole) {
+      const [existingFacultyRole] = await db.query(
+        `SELECT MaBoMon, TenBoMon FROM BoMon WHERE MaKhoa = ? AND LaBoMonKhoa = 1 AND MaBoMon != ? LIMIT 1`,
+        [newMaKhoa, maBoMon]
+      );
+      if (existingFacultyRole.length > 0) {
+        throw new Error(
+          `Khoa '${newMaKhoa}' đã có bộ môn đóng vai trò Khoa là '${existingFacultyRole[0].TenBoMon}' (${existingFacultyRole[0].MaBoMon}). Mỗi khoa chỉ được chọn 1 bộ môn đại diện.`
+        );
+      }
+
+      const [[gvCount]] = await db.query(
+        `SELECT COUNT(*) AS total FROM GiangVien WHERE MaBoMon = ?`,
+        [maBoMon]
+      );
+      if (gvCount.total > 0) {
+        throw new Error(
+          `Không thể đặt '${existing.TenBoMon}' làm Bộ môn đóng vai trò Khoa vì đang có ${gvCount.total} giảng viên trực thuộc. Vui lòng chuyển giảng viên sang bộ môn chuyên môn trước.`
+        );
+      }
+    }
+
     await db.query(
-      `UPDATE BoMon SET TenBoMon = ?, MaKhoa = ? WHERE MaBoMon = ?`,
-      [tenBoMon.trim(), newMaKhoa, maBoMon]
+      `UPDATE BoMon SET TenBoMon = ?, MaKhoa = ?, LaBoMonKhoa = ? WHERE MaBoMon = ?`,
+      [tenBoMon.trim(), newMaKhoa, nextFacultyRole ? 1 : 0, maBoMon]
     );
 
     const updated = await this.getById(maBoMon);

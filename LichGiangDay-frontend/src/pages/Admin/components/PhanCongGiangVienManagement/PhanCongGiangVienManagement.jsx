@@ -146,8 +146,17 @@ export default function PhanCongGiangVienManagement() {
       const isPartiallyAssigned = assignedClasses.length > 0 && assignedClasses.length < assignable.length;
       const isMixedLecturers = uniqueGvIds.length > 1;
 
+      const rootClass = fam.classes.find(c => c.MaLopHocPhan === fam.familyKey)
+        || fam.classes.find(c => (c.LoaiHoc || 'LT') === 'LT')
+        || fam.classes[0];
+      const rawTitle = rootClass?.TenLopHocPhan || fam.TenMonHoc || fam.familyKey;
+      const familyTitle = rootClass?.MaLopHocPhan === fam.familyKey
+        ? rawTitle
+        : String(rawTitle).replace(/\.([a-zA-Z0-9_]+)\)$/, ')');
+
       return {
         ...fam,
+        familyTitle,
         maxStudents,
         assignableCount: assignable.length,
         unlockedAssignableCount: unlockedAssignable.length,
@@ -394,6 +403,24 @@ export default function PhanCongGiangVienManagement() {
                   <Users size={13} />
                   {boMonInfo?.TenBoMon || `Bộ môn ${user?.username}`}
                 </span>
+                {Boolean(boMonInfo?.LaBoMonKhoa) && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '0.25rem 0.65rem',
+                      borderRadius: '999px',
+                      background: '#eef2ff',
+                      border: '1px solid #c7d2fe',
+                      color: '#4338ca',
+                      fontSize: '0.75rem',
+                      fontWeight: 700
+                    }}
+                  >
+                    Đại diện Khoa • Phân công GV toàn Khoa
+                  </span>
+                )}
               </div>
               <p className="pcgv-header-subtitle">
                 Phân công giảng viên trực tiếp theo thời khóa biểu đã xếp • Tự động quét trùng lịch & cân bằng tải
@@ -428,15 +455,17 @@ export default function PhanCongGiangVienManagement() {
               <span>Làm mới</span>
             </button>
 
-            {/* Nút Phân công tự động */}
-            <button
-              className="pcgv-btn-auto-assign"
-              onClick={() => setIsAutoModalOpen(true)}
-              title="Phân công giảng viên tự động bằng thuật toán thông minh"
-            >
-              <Sparkles size={15} />
-              <span>Phân công tự động</span>
-            </button>
+            {/* Nút Phân công tự động (ẩn với Bộ môn đóng vai trò Khoa) */}
+            {!boMonInfo?.LaBoMonKhoa && (
+              <button
+                className="pcgv-btn-auto-assign"
+                onClick={() => setIsAutoModalOpen(true)}
+                title="Phân công giảng viên tự động bằng thuật toán thông minh"
+              >
+                <Sparkles size={15} />
+                <span>Phân công tự động</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -593,21 +622,23 @@ export default function PhanCongGiangVienManagement() {
       />
 
       {/* ─── 6. AUTO ASSIGN MODAL ─── */}
-      <PhanCongAutoModal
-        isOpen={isAutoModalOpen}
-        onClose={() => setIsAutoModalOpen(false)}
-        maHocKy={selectedHocKy}
-        boMonInfo={boMonInfo}
-        currentStats={stats}
-        onApplied={async (count) => {
-          setSuccessMsg(`Đã phân công tự động thành công cho ${count} lớp học phần!`);
-          setTimeout(() => setSuccessMsg(''), 5000);
-          await fetchClasses();
-          if (activeTab === 'WORKLOAD') {
-            await fetchWorkload();
-          }
-        }}
-      />
+      {!boMonInfo?.LaBoMonKhoa && (
+        <PhanCongAutoModal
+          isOpen={isAutoModalOpen}
+          onClose={() => setIsAutoModalOpen(false)}
+          maHocKy={selectedHocKy}
+          boMonInfo={boMonInfo}
+          currentStats={stats}
+          onApplied={async (count) => {
+            setSuccessMsg(`Đã phân công tự động thành công cho ${count} lớp học phần!`);
+            setTimeout(() => setSuccessMsg(''), 5000);
+            await fetchClasses();
+            if (activeTab === 'WORKLOAD') {
+              await fetchWorkload();
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

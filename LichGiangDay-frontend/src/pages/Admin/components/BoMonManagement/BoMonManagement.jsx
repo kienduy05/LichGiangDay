@@ -41,7 +41,7 @@ export default function BoMonManagement() {
   // ─── Modal Thêm / Sửa ───
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState('create'); // 'create' | 'edit'
-  const [formData, setFormData] = useState({ maBoMon: '', tenBoMon: '', maKhoa: '' });
+  const [formData, setFormData] = useState({ maBoMon: '', tenBoMon: '', maKhoa: '', laBoMonKhoa: false });
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
@@ -127,7 +127,7 @@ export default function BoMonManagement() {
   // ─── Modal Thêm ───
   const handleOpenCreate = () => {
     setModalMode('create');
-    setFormData({ maBoMon: '', tenBoMon: '', maKhoa: selectedKhoa || '' });
+    setFormData({ maBoMon: '', tenBoMon: '', maKhoa: selectedKhoa || '', laBoMonKhoa: false });
     setFormError('');
     setFormSuccess('');
     setFormWarn('');
@@ -137,7 +137,12 @@ export default function BoMonManagement() {
   // ─── Modal Sửa ───
   const handleOpenEdit = (item) => {
     setModalMode('edit');
-    setFormData({ maBoMon: item.MaBoMon, tenBoMon: item.TenBoMon, maKhoa: item.MaKhoa });
+    setFormData({
+      maBoMon: item.MaBoMon,
+      tenBoMon: item.TenBoMon,
+      maKhoa: item.MaKhoa,
+      laBoMonKhoa: Boolean(item.LaBoMonKhoa)
+    });
     setFormError('');
     setFormSuccess('');
     setFormWarn('');
@@ -171,7 +176,8 @@ export default function BoMonManagement() {
       } else {
         const result = await apiUpdateBoMon(formData.maBoMon, {
           tenBoMon: formData.tenBoMon,
-          maKhoa: formData.maKhoa
+          maKhoa: formData.maKhoa,
+          laBoMonKhoa: Boolean(formData.laBoMonKhoa)
         });
         setFormSuccess('Cập nhật bộ môn thành công!');
         if (result?.warnTruongBoMon) {
@@ -713,12 +719,34 @@ export default function BoMonManagement() {
 
                     {/* Tên Bộ Môn */}
                     <td>
-                      <div
-                        style={{ fontWeight: 600, color: 'var(--admin-text-main)', cursor: 'pointer' }}
-                        onClick={() => handleViewDetail(item)}
-                        title="Xem chi tiết giảng viên & môn học"
-                      >
-                        {item.TenBoMon}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <div
+                          style={{ fontWeight: 600, color: 'var(--admin-text-main)', cursor: 'pointer' }}
+                          onClick={() => handleViewDetail(item)}
+                          title="Xem chi tiết giảng viên & môn học"
+                        >
+                          {item.TenBoMon}
+                        </div>
+                        {Boolean(item.LaBoMonKhoa) && (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              background: '#eef2ff',
+                              border: '1px solid #c7d2fe',
+                              color: '#4338ca',
+                              fontSize: '0.72rem',
+                              fontWeight: 700
+                            }}
+                            title="Bộ môn đóng vai trò Khoa quản lý học phần cấp Khoa"
+                          >
+                            <School size={11} />
+                            Đại diện Khoa
+                          </span>
+                        )}
                       </div>
                     </td>
 
@@ -732,31 +760,48 @@ export default function BoMonManagement() {
 
                     {/* Trưởng Bộ Môn */}
                     <td>
-                      <div className="truongbomon-cell">
-                        {item.TenTruongBoMon ? (
-                          <span className="truongbomon-name">{item.TenTruongBoMon}</span>
-                        ) : (
-                          <span className="truongbomon-empty">Chưa phân công</span>
-                        )}
-                        {hasPermission('BoMon', 'CanUpdate') && (
-                          <button
-                            className="btn-assign"
-                            title="Phân công / Thay đổi Trưởng bộ môn"
-                            onClick={() => handleOpenAssign(item)}
-                          >
-                            <UserCog size={13} />
-                            {item.MaTruongBoMon ? 'Thay đổi' : 'Phân công'}
-                          </button>
-                        )}
-                      </div>
+                      {Boolean(item.LaBoMonKhoa) ? (
+                        <span style={{ fontSize: '0.8rem', color: '#6366f1', fontWeight: 600 }}>
+                          Quản lý cấp Khoa
+                        </span>
+                      ) : (
+                        <div className="truongbomon-cell">
+                          {item.TenTruongBoMon ? (
+                            <span className="truongbomon-name">{item.TenTruongBoMon}</span>
+                          ) : (
+                            <span className="truongbomon-empty">Chưa phân công</span>
+                          )}
+                          {hasPermission('BoMon', 'CanUpdate') && (
+                            <button
+                              className="btn-assign"
+                              title="Phân công / Thay đổi Trưởng bộ môn"
+                              onClick={() => handleOpenAssign(item)}
+                            >
+                              <UserCog size={13} />
+                              {item.MaTruongBoMon ? 'Thay đổi' : 'Phân công'}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </td>
 
                     {/* Số Giảng viên */}
                     <td style={{ textAlign: 'center' }}>
-                      <span className={`bomon-gv-badge ${!item.SoGiangVien ? 'empty' : ''}`}>
-                        <Users size={11} />
-                        {item.SoGiangVien || 0} GV
-                      </span>
+                      {Boolean(item.LaBoMonKhoa) ? (
+                        <span
+                          className="bomon-gv-badge"
+                          style={{ background: '#f5f3ff', color: '#6d28d9', borderColor: '#ddd6fe' }}
+                          title="Không gán giảng viên vào bộ môn này; khi phân công sẽ dùng giảng viên toàn Khoa"
+                        >
+                          <Users size={11} />
+                          GV toàn Khoa
+                        </span>
+                      ) : (
+                        <span className={`bomon-gv-badge ${!item.SoGiangVien ? 'empty' : ''}`}>
+                          <Users size={11} />
+                          {item.SoGiangVien || 0} GV
+                        </span>
+                      )}
                     </td>
 
                     {/* Số Môn học */}
@@ -893,6 +938,37 @@ export default function BoMonManagement() {
                     Thay đổi Khoa sẽ chuyển toàn bộ bộ môn này sang khoa mới.
                   </span>
                 )}
+              </div>
+
+              {/* Cờ Bộ môn đóng vai trò Khoa */}
+              <div className="modal-form-group" style={{ marginTop: '6px' }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '10px',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    border: `1px solid ${formData.laBoMonKhoa ? '#818cf8' : '#e2e8f0'}`,
+                    background: formData.laBoMonKhoa ? '#eef2ff' : '#f8fafc',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.laBoMonKhoa)}
+                    onChange={(e) => setFormData({ ...formData, laBoMonKhoa: e.target.checked })}
+                    style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#4f46e5', cursor: 'pointer' }}
+                  />
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.86rem', color: '#1e293b' }}>
+                      Bộ môn đóng vai trò Khoa (quản lý học phần cấp Khoa)
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: '2px', lineHeight: 1.4 }}>
+                      Mỗi Khoa chỉ có tối đa 1 bộ môn đại diện. Không gán giảng viên vào bộ môn này; khi phân công sẽ lấy giảng viên của toàn Khoa và ẩn phân công tự động.
+                    </div>
+                  </div>
+                </label>
               </div>
 
               {modalMode === 'create' && (

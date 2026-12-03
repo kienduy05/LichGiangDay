@@ -335,8 +335,12 @@ export default function GiangVienFormModal({
               >
                 {!isBoMonRole && <option value="">— Chưa phân bộ môn —</option>}
                 {filteredBoMons.map(bm => (
-                  <option key={bm.MaBoMon} value={bm.MaBoMon}>
-                    {bm.TenBoMon} ({bm.MaBoMon})
+                  <option
+                    key={bm.MaBoMon}
+                    value={bm.MaBoMon}
+                    disabled={Boolean(bm.LaBoMonKhoa)}
+                  >
+                    {bm.TenBoMon} ({bm.MaBoMon}){bm.LaBoMonKhoa ? ' — Đại diện Khoa (không gán GV)' : ''}
                   </option>
                 ))}
               </select>

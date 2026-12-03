@@ -35,7 +35,6 @@ export default function PhanCongInspector({
   onPreviewSchedule,
   assigning = false
 }) {
-  const [confirmConflictModal, setConfirmConflictModal] = useState(null);
   const thuLabels = { 2: 'Thứ 2', 3: 'Thứ 3', 4: 'Thứ 4', 5: 'Thứ 5', 6: 'Thứ 6', 7: 'Thứ 7', 8: 'Chủ nhật' };
   const loaiHocLabels = { LT: 'Lý thuyết', TH: 'Thực hành', BT: 'Bài tập', BTL: 'Bài tập lớn' };
 
@@ -107,7 +106,7 @@ export default function PhanCongInspector({
             </div>
             <h3 className="pcgv-active-class-name">
               {isFamilyMode
-                ? (selectedFamily.TenMonHoc || selectedFamily.classes[0]?.TenLopHocPhan || selectedFamily.familyKey)
+                ? (selectedFamily.familyTitle || selectedFamily.classes[0]?.TenLopHocPhan || selectedFamily.TenMonHoc || selectedFamily.familyKey)
                 : (selectedClass.TenLopHocPhan || selectedClass.TenMonHoc)}
             </h3>
           </div>
@@ -394,7 +393,10 @@ export default function PhanCongInspector({
                       <div className="pcgv-gv-card-top">
                         <div>
                           <div className="pcgv-gv-name">{gv.HoTen}</div>
-                          <div className="pcgv-gv-contact">{gv.Email || gv.MaGiangVien}</div>
+                          <div className="pcgv-gv-contact">
+                            {gv.Email || gv.MaGiangVien}
+                            {gv.TenBoMon ? ` • ${gv.TenBoMon}` : ''}
+                          </div>
                         </div>
                         {isCurrent && (
                           <span className="pcgv-status-pill status-assigned" style={{ fontSize: '0.6875rem' }}>
@@ -467,7 +469,10 @@ export default function PhanCongInspector({
                     <div className="pcgv-gv-card-top">
                       <div>
                         <div className="pcgv-gv-name" style={{ color: '#991b1b' }}>{gv.HoTen}</div>
-                        <div className="pcgv-gv-contact">{gv.Email || gv.MaGiangVien}</div>
+                        <div className="pcgv-gv-contact">
+                          {gv.Email || gv.MaGiangVien}
+                          {gv.TenBoMon ? ` • ${gv.TenBoMon}` : ''}
+                        </div>
                       </div>
                     </div>
 
@@ -492,83 +497,30 @@ export default function PhanCongInspector({
                         <span>Xem lịch tuần</span>
                       </button>
 
-                      <button
-                        type="button"
+                      <span
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '0.3rem',
-                          padding: '0.38rem 0.75rem',
-                          fontSize: '0.75rem',
+                          padding: '0.38rem 0.65rem',
+                          fontSize: '0.73rem',
                           fontWeight: 600,
                           borderRadius: '6px',
-                          border: '1px solid #f87171',
-                          background: isLocked ? '#f1f5f9' : '#fff',
-                          color: isLocked ? '#94a3b8' : '#dc2626',
-                          cursor: isLocked ? 'not-allowed' : 'pointer'
+                          background: '#fef2f2',
+                          border: '1px solid #fecaca',
+                          color: '#b91c1c'
                         }}
-                        disabled={assigning || isLocked}
-                        onClick={() => !isLocked && setConfirmConflictModal({
-                          maGiangVien: gv.MaGiangVien,
-                          lecturerName: gv.HoTen,
-                          conflicts: gv.conflicts
-                        })}
-                        title={isLocked ? 'Lịch đã bị Phòng Đào Tạo khóa' : 'Bỏ qua cảnh báo để cưỡng chế phân công'}
+                        title="Giảng viên đang trùng lịch nên không thể phân công"
                       >
-                        {isLocked ? <Lock size={12} /> : <AlertTriangle size={12} />}
-                        <span>{isLocked ? 'Đã khóa' : (isFamilyMode ? 'Cưỡng chế gán cụm' : 'Cưỡng chế gán')}</span>
-                      </button>
+                        <AlertTriangle size={12} />
+                        <span>Trùng lịch</span>
+                      </span>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
           )}
-        </div>
-      )}
-
-      {/* Confirm Force Assign Modal */}
-      {confirmConflictModal && (
-        <div className="lgd-modal-overlay" onClick={() => setConfirmConflictModal(null)}>
-          <div className="lgd-modal-content" style={{ maxWidth: '520px' }} onClick={e => e.stopPropagation()}>
-            <div className="lgd-modal-header" style={{ background: '#dc2626' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <ShieldAlert size={22} />
-                <h3 className="lgd-modal-title">Cảnh báo Xung Đột Lịch Dạy</h3>
-              </div>
-            </div>
-            <div className="lgd-modal-body">
-              <p style={{ margin: 0, fontSize: '0.875rem', color: '#1e293b' }}>
-                Giảng viên <strong>{confirmConflictModal.lecturerName}</strong> đang bị trùng lịch với các buổi học sau:
-              </p>
-              <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: '8px', padding: '0.75rem', fontSize: '0.8125rem', color: '#991b1b' }}>
-                {confirmConflictModal.conflicts?.map((c, i) => (
-                  <div key={i} style={{ marginBottom: '0.25rem' }}>• {c.reason}</div>
-                ))}
-              </div>
-              <p style={{ margin: 0, fontSize: '0.8125rem', color: '#64748b' }}>
-                Bạn có chắc chắn muốn <strong>Cưỡng chế phân công (Force Override)</strong> giảng viên này vào lớp không?
-              </p>
-            </div>
-            <div style={{ padding: '0.85rem 1.25rem', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', background: '#f8fafc' }}>
-              <button
-                style={{ padding: '0.45rem 1rem', fontSize: '0.84rem', fontWeight: 600, borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}
-                onClick={() => setConfirmConflictModal(null)}
-              >
-                Hủy bỏ
-              </button>
-              <button
-                style={{ padding: '0.45rem 1rem', fontSize: '0.84rem', fontWeight: 600, borderRadius: '6px', border: 'none', background: '#dc2626', color: '#fff', cursor: 'pointer' }}
-                onClick={() => {
-                  const { maGiangVien } = confirmConflictModal;
-                  setConfirmConflictModal(null);
-                  triggerAssign(maGiangVien, true);
-                }}
-              >
-                Xác nhận cưỡng chế gán
-              </button>
-            </div>
-          </div>
         </div>
       )}
     </div>
