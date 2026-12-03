@@ -433,6 +433,104 @@ class ThoiKhoaBieuController {
   };
 
   // ================================================================
+  // 15a-1. [BOMON ĐỘC QUYỀN] Quét khả dụng GV cho cả Cụm lớp gia đình
+  // ================================================================
+  getFamilyLecturerAvailability = async (req, res) => {
+    try {
+      if (req.user?.role !== 'BOMON') {
+        return res.status(403).json({
+          status: 'error', code: 403,
+          message: 'Quyền hạn bị từ chối: Chức năng này chỉ dành riêng cho Bộ Môn.'
+        });
+      }
+
+      const { maHocKy, familyKey } = req.query;
+      const maBoMon = req.user.username;
+
+      const result = await ThoiKhoaBieuService.getLecturerAvailabilityForFamily({
+        maHocKy, familyKey, maBoMon
+      });
+
+      return res.status(200).json({
+        status: 'success', code: 200,
+        message: 'Quét khả dụng giảng viên theo cụm lớp thành công.',
+        metadata: result
+      });
+    } catch (error) {
+      return res.status(500).json({
+        status: 'error', code: 500,
+        message: error.message || 'Lỗi server khi kiểm tra khả dụng giảng viên theo cụm lớp.'
+      });
+    }
+  };
+
+  // ================================================================
+  // 15a-2. [BOMON ĐỘC QUYỀN] Phân công Giảng viên cho cả Cụm lớp
+  // ================================================================
+  assignLecturerToFamily = async (req, res) => {
+    try {
+      if (req.user?.role !== 'BOMON') {
+        return res.status(403).json({
+          status: 'error', code: 403,
+          message: 'Quyền hạn bị từ chối: Chỉ Bộ Môn mới có quyền phân công giảng viên.'
+        });
+      }
+
+      const { maHocKy, familyKey, maGiangVien, allowOverride } = req.body;
+      const maBoMon = req.user.username;
+
+      const result = await ThoiKhoaBieuService.assignLecturerToFamily({
+        maHocKy, familyKey, maGiangVien, maBoMon, allowOverride: Boolean(allowOverride)
+      });
+
+      return res.status(200).json({
+        status: 'success', code: 200,
+        message: `Đã phân công giảng viên ${result.tenGiangVien} cho cụm ${result.familyKey} (${result.updatedCount} lớp).`,
+        metadata: result
+      });
+    } catch (error) {
+      const code = error.statusCode || 400;
+      return res.status(code).json({
+        status: 'error', code,
+        message: error.message || 'Lỗi khi phân công giảng viên theo cụm lớp.',
+        conflictDetails: error.conflictDetails || null
+      });
+    }
+  };
+
+  // ================================================================
+  // 15a-3. [BOMON ĐỘC QUYỀN] Hủy phân công Giảng viên cho cả Cụm lớp
+  // ================================================================
+  unassignLecturerFromFamily = async (req, res) => {
+    try {
+      if (req.user?.role !== 'BOMON') {
+        return res.status(403).json({
+          status: 'error', code: 403,
+          message: 'Quyền hạn bị từ chối: Chỉ Bộ Môn mới có quyền hủy phân công.'
+        });
+      }
+
+      const { maHocKy, familyKey } = req.body;
+      const maBoMon = req.user.username;
+
+      const result = await ThoiKhoaBieuService.unassignLecturerFromFamily({
+        maHocKy, familyKey, maBoMon
+      });
+
+      return res.status(200).json({
+        status: 'success', code: 200,
+        message: `Đã hủy phân công giảng viên cho cụm ${result.familyKey} (${result.updatedCount} lớp).`,
+        metadata: result
+      });
+    } catch (error) {
+      return res.status(400).json({
+        status: 'error', code: 400,
+        message: error.message || 'Lỗi khi hủy phân công theo cụm lớp.'
+      });
+    }
+  };
+
+  // ================================================================
   // 15b. [BOMON] Phân công Giảng viên Tự Động - Xem trước (Preview)
   // ================================================================
   autoAssignPreview = async (req, res) => {

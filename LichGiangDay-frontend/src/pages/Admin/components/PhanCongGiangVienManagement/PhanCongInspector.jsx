@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   User, CheckCircle2, AlertTriangle, AlertCircle, Clock, Building,
   BookOpen, Calendar, Eye, UserPlus, UserMinus, ShieldAlert,
-  Loader2, Info, ArrowRight, HelpCircle, Lock
+  Loader2, Info, ArrowRight, HelpCircle, Lock, Layers
 } from 'lucide-react';
 import './PhanCongGiangVien.css';
 
@@ -23,17 +23,26 @@ const formatScheduleDateRange = (startDate, endDate) => {
 };
 
 export default function PhanCongInspector({
+  viewGroupMode = 'FAMILY',
+  selectedFamily = null,
   selectedClass = null,
   availabilityData = null,
   loadingAvailability = false,
   onAssign,
   onUnassign,
+  onAssignFamily,
+  onUnassignFamily,
   onPreviewSchedule,
   assigning = false
 }) {
   const [confirmConflictModal, setConfirmConflictModal] = useState(null);
+  const thuLabels = { 2: 'Thứ 2', 3: 'Thứ 3', 4: 'Thứ 4', 5: 'Thứ 5', 6: 'Thứ 6', 7: 'Thứ 7', 8: 'Chủ nhật' };
+  const loaiHocLabels = { LT: 'Lý thuyết', TH: 'Thực hành', BT: 'Bài tập', BTL: 'Bài tập lớn' };
 
-  if (!selectedClass) {
+  const isFamilyMode = viewGroupMode === 'FAMILY';
+  const activeEntity = isFamilyMode ? selectedFamily : selectedClass;
+
+  if (!activeEntity) {
     return (
       <div className="pcgv-inspector-panel">
         <div className="pcgv-empty-inspector">
@@ -42,10 +51,14 @@ export default function PhanCongInspector({
           </div>
           <div>
             <h4 style={{ margin: 0, color: '#1e293b', fontSize: '1.05rem' }}>
-              Chọn một lớp học phần để bắt đầu phân công
+              {isFamilyMode
+                ? 'Chọn một cụm lớp học phần để phân công đồng bộ'
+                : 'Chọn một lớp học phần để bắt đầu phân công'}
             </h4>
             <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.84rem', color: '#64748b', maxWidth: '380px' }}>
-              Nhấp vào một lớp học phần ở danh sách bên trái. Hệ thống sẽ tự động quét lịch và gợi ý các giảng viên khả dụng trong bộ môn.
+              {isFamilyMode
+                ? 'Nhấp vào một cụm lớp bên trái. Hệ thống sẽ quét lịch toàn cụm (LT, BT, TH) để bạn gán giảng viên 1 lần cho cả cụm.'
+                : 'Nhấp vào một lớp học phần ở danh sách bên trái. Hệ thống sẽ tự động quét lịch và gợi ý các giảng viên khả dụng trong bộ môn.'}
             </p>
           </div>
         </div>
@@ -53,44 +66,78 @@ export default function PhanCongInspector({
     );
   }
 
-  const thuLabels = { 2: 'Thứ 2', 3: 'Thứ 3', 4: 'Thứ 4', 5: 'Thứ 5', 6: 'Thứ 6', 7: 'Thứ 7', 8: 'Chủ nhật' };
-  const loaiHocLabels = { LT: 'Lý thuyết', TH: 'Thực hành', BT: 'Bài tập', BTL: 'Bài tập lớn' };
-  const isLocked = selectedClass.isLocked || selectedClass.TrangThaiPhanCong === 'Locked';
+  const isLocked = isFamilyMode
+    ? selectedFamily.isAllLocked
+    : (selectedClass.isLocked || selectedClass.TrangThaiPhanCong === 'Locked');
+
+  const hasAnyAssignable = isFamilyMode
+    ? selectedFamily.hasAnyAssignable
+    : (selectedClass.hasSchedule || selectedClass.LoaiHoc === 'TH');
+
+  const isPracticalOnlyNoSchedule = isFamilyMode
+    ? (selectedFamily.classes.every(c => !c.schedules || c.schedules.length === 0) && selectedFamily.classes.some(c => c.LoaiHoc === 'TH'))
+    : ((!selectedClass.schedules || selectedClass.schedules.length === 0) && selectedClass.LoaiHoc === 'TH');
+
+  const triggerAssign = (maGiangVien, allowOverride = false) => {
+    if (isLocked) return;
+    if (isFamilyMode) {
+      onAssignFamily && onAssignFamily(selectedFamily.familyKey, maGiangVien, allowOverride);
+    } else {
+      onAssign && onAssign(selectedClass.MaLopHocPhan, maGiangVien, allowOverride);
+    }
+  };
+
+  const triggerUnassign = () => {
+    if (isLocked) return;
+    if (isFamilyMode) {
+      onUnassignFamily && onUnassignFamily(selectedFamily.familyKey);
+    } else {
+      onUnassign && onUnassign(selectedClass.MaLopHocPhan);
+    }
+  };
 
   return (
     <div className="pcgv-inspector-panel">
-      {/* Active Class Header Card */}
+      {/* Active Class / Family Header Card */}
       <div className="pcgv-active-class-card">
         <div className="pcgv-active-class-top">
           <div>
             <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#6366f1', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Lớp học phần đang xử lý
+              {isFamilyMode ? 'Cụm lớp học phần đang xử lý' : 'Lớp học phần đang xử lý'}
             </div>
             <h3 className="pcgv-active-class-name">
-              {selectedClass.TenLopHocPhan || selectedClass.TenMonHoc}
+              {isFamilyMode
+                ? (selectedFamily.TenMonHoc || selectedFamily.classes[0]?.TenLopHocPhan || selectedFamily.familyKey)
+                : (selectedClass.TenLopHocPhan || selectedClass.TenMonHoc)}
             </h3>
           </div>
-          <span className={`pcgv-item-tag tag-${(selectedClass.LoaiHoc || 'LT').toLowerCase()}`} style={{ fontSize: '0.75rem', padding: '0.2rem 0.6rem' }}>
-            {loaiHocLabels[selectedClass.LoaiHoc] || selectedClass.LoaiHoc}
-          </span>
+          {isFamilyMode ? (
+            <span className="pcgv-item-tag tag-lt" style={{ fontSize: '0.75rem', padding: '0.2rem 0.6rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <Layers size={12} /> {selectedFamily.classes.length} lớp trong cụm
+            </span>
+          ) : (
+            <span className={`pcgv-item-tag tag-${(selectedClass.LoaiHoc || 'LT').toLowerCase()}`} style={{ fontSize: '0.75rem', padding: '0.2rem 0.6rem' }}>
+              {loaiHocLabels[selectedClass.LoaiHoc] || selectedClass.LoaiHoc}
+            </span>
+          )}
         </div>
 
         {/* Meta badges */}
         <div className="pcgv-active-class-meta">
           <span className="pcgv-meta-badge">
             <BookOpen size={13} color="#4f46e5" />
-            Mã LHP: <strong>{selectedClass.MaLopHocPhan}</strong>
+            {isFamilyMode ? 'Mã cụm:' : 'Mã LHP:'} <strong>{isFamilyMode ? selectedFamily.familyKey : selectedClass.MaLopHocPhan}</strong>
           </span>
           <span className="pcgv-meta-badge">
-            Số TC: <strong>{selectedClass.SoTinChi || 3}</strong>
+            Số TC: <strong>{activeEntity.SoTinChi || 3}</strong>
           </span>
           <span className="pcgv-meta-badge">
-            Sĩ số: <strong>{selectedClass.SiSoDangKy || selectedClass.SiSoDuKien || 0} SV</strong>
+            Sĩ số: <strong>{isFamilyMode ? selectedFamily.maxStudents : (selectedClass.SiSoDangKy || selectedClass.SiSoDuKien || 0)} SV</strong>
           </span>
-          {formatScheduleDateRange(selectedClass.NgayBatDau, selectedClass.NgayKetThuc) && (
+          {formatScheduleDateRange(activeEntity.NgayBatDau, activeEntity.NgayKetThuc) && (
             <span className="pcgv-meta-badge" style={{ background: '#f0fdf4', color: '#166534', borderColor: '#bbf7d0' }}>
               <Calendar size={13} color="#15803d" />
-              Thời gian học: <strong>{formatScheduleDateRange(selectedClass.NgayBatDau, selectedClass.NgayKetThuc)}</strong>
+              Thời gian học: <strong>{formatScheduleDateRange(activeEntity.NgayBatDau, activeEntity.NgayKetThuc)}</strong>
             </span>
           )}
           {isLocked && (
@@ -101,48 +148,117 @@ export default function PhanCongInspector({
           )}
         </div>
 
-        {/* Detailed Schedules */}
-        {selectedClass.schedules && selectedClass.schedules.length > 0 && (
-          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.65rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+        {/* Detailed Schedules (Family vs Single Class) */}
+        {isFamilyMode ? (
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.65rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#334155' }}>
-              Lịch học đã xếp bởi Phòng Đào Tạo:
+              Các lớp con & lịch học trong cụm ({selectedFamily.classes.length} lớp):
             </div>
-            {selectedClass.schedules.map((sc, idx) => {
-              const dateRangeStr = formatScheduleDateRange(sc.NgayBatDau || selectedClass.NgayBatDau, sc.NgayKetThuc || selectedClass.NgayKetThuc);
+            {selectedFamily.classes.map(sub => {
+              const subLocked = sub.isLocked || sub.TrangThaiPhanCong === 'Locked';
               return (
-                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.8125rem', color: '#1e293b', flexWrap: 'wrap' }}>
-                  <Clock size={13} color="#4f46e5" />
-                  <span><strong>{thuLabels[sc.ThuTrongTuan] || `Thứ ${sc.ThuTrongTuan}`}</strong>, {sc.TenTiet} ({sc.GioBatDau?.slice(0, 5)} - {sc.GioKetThuc?.slice(0, 5)})</span>
-                  {dateRangeStr && (
-                    <span style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      padding: '2px 8px',
-                      borderRadius: '6px',
-                      background: '#f0fdfa',
-                      border: '1px solid #ccfbf1',
-                      color: '#0f766e',
-                      fontSize: '0.75rem',
-                      fontWeight: 600
-                    }}>
-                      <Calendar size={12} color="#0d9488" />
-                      <span>{dateRangeStr}</span>
-                    </span>
+                <div key={sub.MaLopHocPhan} style={{ padding: '0.45rem 0.6rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem' }}>
+                      <span className={`pcgv-item-tag tag-${(sub.LoaiHoc || 'LT').toLowerCase()}`}>{sub.LoaiHoc || 'LT'}</span>
+                      <strong style={{ fontFamily: 'monospace', color: '#1e293b' }}>{sub.MaLopHocPhan}</strong>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem' }}>
+                      {sub.TenGiangVien ? (
+                        <span style={{ color: subLocked ? '#6d28d9' : '#047857', fontWeight: 700 }}>
+                          {subLocked ? '🔒 ' : '✓ '}{sub.TenGiangVien}
+                        </span>
+                      ) : (
+                        <span style={{ color: '#b45309', fontWeight: 600 }}>Chưa phân công</span>
+                      )}
+                    </div>
+                  </div>
+                  {sub.schedules && sub.schedules.length > 0 ? (
+                    sub.schedules.map((sc, idx) => {
+                      const dateRangeStr = formatScheduleDateRange(sc.NgayBatDau || sub.NgayBatDau, sc.NgayKetThuc || sub.NgayKetThuc);
+                      return (
+                        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: '#475569', flexWrap: 'wrap' }}>
+                          <Clock size={12} color="#4f46e5" />
+                          <span><strong>{thuLabels[sc.ThuTrongTuan] || `Thứ ${sc.ThuTrongTuan}`}</strong>, {sc.TenTiet} ({sc.GioBatDau?.slice(0, 5)}-{sc.GioKetThuc?.slice(0, 5)})</span>
+                          {dateRangeStr && (
+                            <span style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              padding: '1px 7px',
+                              borderRadius: '6px',
+                              background: '#f0fdfa',
+                              border: '1px solid #ccfbf1',
+                              color: '#0f766e',
+                              fontSize: '0.72rem',
+                              fontWeight: 600
+                            }}>
+                              <Calendar size={11} color="#0d9488" />
+                              <span>{dateRangeStr}</span>
+                            </span>
+                          )}
+                          <span style={{ marginLeft: 'auto', color: '#0284c7', fontWeight: 600 }}>
+                            P.{sc.TenPhong}
+                          </span>
+                        </div>
+                      );
+                    })
+                  ) : sub.LoaiHoc === 'TH' ? (
+                    <div style={{ fontSize: '0.76rem', color: '#0f766e', fontStyle: 'italic' }}>
+                      Thực hành • GV tự đăng ký 5 buổi sau khi PĐT khóa lịch
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: '0.76rem', color: '#94a3b8', fontStyle: 'italic' }}>
+                      Chưa xếp TKB (Bỏ qua khi gán)
+                    </div>
                   )}
-                  <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#0284c7', fontWeight: 600 }}>
-                    <Building size={13} />
-                    Phòng {sc.TenPhong} ({sc.TenToaNha || 'Khu A'})
-                  </span>
                 </div>
               );
             })}
           </div>
+        ) : (
+          selectedClass.schedules && selectedClass.schedules.length > 0 && (
+            <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.65rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#334155' }}>
+                Lịch học đã xếp bởi Phòng Đào Tạo:
+              </div>
+              {selectedClass.schedules.map((sc, idx) => {
+                const dateRangeStr = formatScheduleDateRange(sc.NgayBatDau || selectedClass.NgayBatDau, sc.NgayKetThuc || selectedClass.NgayKetThuc);
+                return (
+                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.8125rem', color: '#1e293b', flexWrap: 'wrap' }}>
+                    <Clock size={13} color="#4f46e5" />
+                    <span><strong>{thuLabels[sc.ThuTrongTuan] || `Thứ ${sc.ThuTrongTuan}`}</strong>, {sc.TenTiet} ({sc.GioBatDau?.slice(0, 5)} - {sc.GioKetThuc?.slice(0, 5)})</span>
+                    {dateRangeStr && (
+                      <span style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '2px 8px',
+                        borderRadius: '6px',
+                        background: '#f0fdfa',
+                        border: '1px solid #ccfbf1',
+                        color: '#0f766e',
+                        fontSize: '0.75rem',
+                        fontWeight: 600
+                      }}>
+                        <Calendar size={12} color="#0d9488" />
+                        <span>{dateRangeStr}</span>
+                      </span>
+                    )}
+                    <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#0284c7', fontWeight: 600 }}>
+                      <Building size={13} />
+                      Phòng {sc.TenPhong} ({sc.TenToaNha || 'Khu A'})
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )
         )}
       </div>
 
       {/* Currently Assigned Lecturer Card */}
-      {selectedClass.isAssigned && (
+      {((isFamilyMode && selectedFamily.assignedLecturerNames.length > 0) || (!isFamilyMode && selectedClass.isAssigned)) && (
         <div className="pcgv-current-gv-banner" style={isLocked ? { background: '#f5f3ff', borderColor: '#ddd6fe' } : {}}>
           <div className="pcgv-current-gv-info">
             <div style={{
@@ -154,10 +270,16 @@ export default function PhanCongInspector({
             </div>
             <div>
               <div style={{ fontSize: '0.75rem', color: isLocked ? '#6d28d9' : '#065f46', fontWeight: 700 }}>
-                {isLocked ? 'LỊCH ĐÃ ĐƯỢC PHÒNG ĐÀO TẠO KHÓA' : 'Giảng viên đang phụ trách lớp:'}
+                {isLocked
+                  ? 'LỊCH ĐÃ ĐƯỢC PHÒNG ĐÀO TẠO KHÓA'
+                  : isFamilyMode
+                    ? 'Giảng viên đang phụ trách cụm lớp:'
+                    : 'Giảng viên đang phụ trách lớp:'}
               </div>
               <div style={{ fontSize: '0.9375rem', fontWeight: 800, color: isLocked ? '#4c1d95' : '#064e3b' }}>
-                {selectedClass.TenGiangVien}
+                {isFamilyMode
+                  ? selectedFamily.assignedLecturerNames.join(', ')
+                  : selectedClass.TenGiangVien}
               </div>
             </div>
           </div>
@@ -173,12 +295,12 @@ export default function PhanCongInspector({
           ) : (
             <button
               className="pcgv-btn-unassign"
-              onClick={() => onUnassign(selectedClass.MaLopHocPhan)}
+              onClick={triggerUnassign}
               disabled={assigning}
-              title="Hủy phân công lớp này"
+              title={isFamilyMode ? 'Hủy phân công toàn bộ lớp chưa khóa trong cụm' : 'Hủy phân công lớp này'}
             >
               <UserMinus size={13} />
-              <span>Hủy phân công</span>
+              <span>{isFamilyMode ? 'Hủy phân công cụm' : 'Hủy phân công'}</span>
             </button>
           )}
         </div>
@@ -212,11 +334,13 @@ export default function PhanCongInspector({
         </div>
       )}
 
-      {/* If Class has NO schedule & is NOT Practical (TH) */}
-      {!loadingAvailability && (!selectedClass.schedules || selectedClass.schedules.length === 0) && selectedClass.LoaiHoc !== 'TH' && (
+      {/* If Class/Family has NO schedule & is NOT Practical (TH) */}
+      {!loadingAvailability && !hasAnyAssignable && (
         <div style={{ padding: '2rem', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '12px', textAlign: 'center', color: '#92400e' }}>
           <AlertTriangle size={36} color="#d97706" style={{ margin: '0 auto 0.6rem auto' }} />
-          <h4 style={{ margin: 0, color: '#78350f' }}>Lớp học phần này chưa được xếp lịch TKB</h4>
+          <h4 style={{ margin: 0, color: '#78350f' }}>
+            {isFamilyMode ? 'Cụm lớp học phần này chưa được xếp lịch TKB' : 'Lớp học phần này chưa được xếp lịch TKB'}
+          </h4>
           <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.84rem' }}>
             Phòng Đào Tạo cần tạo lịch học (Thứ, Tiết, Phòng) trước khi Bộ môn tiến hành phân công giảng viên để kiểm tra chống trùng giờ.
           </p>
@@ -224,7 +348,7 @@ export default function PhanCongInspector({
       )}
 
       {/* Banner thông báo riêng cho lớp Thực hành (TH) chưa có lịch TKB cố định */}
-      {!loadingAvailability && (!selectedClass.schedules || selectedClass.schedules.length === 0) && selectedClass.LoaiHoc === 'TH' && (
+      {!loadingAvailability && isPracticalOnlyNoSchedule && (
         <div style={{
           padding: '0.85rem 1.15rem',
           background: '#f0fdfa',
@@ -300,25 +424,25 @@ export default function PhanCongInspector({
                           <button
                             type="button"
                             className="pcgv-btn-assign-action"
-                            onClick={() => !isLocked && onAssign(selectedClass.MaLopHocPhan, gv.MaGiangVien, false)}
+                            onClick={() => triggerAssign(gv.MaGiangVien, false)}
                             disabled={assigning || isLocked}
                             style={isLocked ? { opacity: 0.45, cursor: 'not-allowed', background: '#94a3b8' } : {}}
-                            title={isLocked ? 'Lịch đã bị Phòng Đào Tạo khóa' : 'Phân công'}
+                            title={isLocked ? 'Lịch đã bị Phòng Đào Tạo khóa' : (isFamilyMode ? 'Phân công cho cả cụm lớp' : 'Phân công')}
                           >
                             {isLocked ? <Lock size={13} /> : <UserPlus size={13} />}
-                            <span>{isLocked ? 'Đã khóa' : 'Phân công'}</span>
+                            <span>{isLocked ? 'Đã khóa' : (isFamilyMode ? 'Phân công cụm' : 'Phân công')}</span>
                           </button>
                         ) : (
                           <button
                             type="button"
                             className="pcgv-btn-unassign"
-                            onClick={() => !isLocked && onUnassign(selectedClass.MaLopHocPhan)}
+                            onClick={triggerUnassign}
                             disabled={assigning || isLocked}
                             style={isLocked ? { opacity: 0.45, cursor: 'not-allowed' } : {}}
                             title={isLocked ? 'Lịch đã bị Phòng Đào Tạo khóa' : 'Bỏ gán'}
                           >
                             {isLocked ? <Lock size={13} /> : <UserMinus size={13} />}
-                            <span>{isLocked ? 'Đã khóa' : 'Bỏ gán'}</span>
+                            <span>{isLocked ? 'Đã khóa' : (isFamilyMode ? 'Bỏ gán cụm' : 'Bỏ gán')}</span>
                           </button>
                         )}
                       </div>
@@ -385,7 +509,6 @@ export default function PhanCongInspector({
                         }}
                         disabled={assigning || isLocked}
                         onClick={() => !isLocked && setConfirmConflictModal({
-                          maLopHocPhan: selectedClass.MaLopHocPhan,
                           maGiangVien: gv.MaGiangVien,
                           lecturerName: gv.HoTen,
                           conflicts: gv.conflicts
@@ -393,7 +516,7 @@ export default function PhanCongInspector({
                         title={isLocked ? 'Lịch đã bị Phòng Đào Tạo khóa' : 'Bỏ qua cảnh báo để cưỡng chế phân công'}
                       >
                         {isLocked ? <Lock size={12} /> : <AlertTriangle size={12} />}
-                        <span>{isLocked ? 'Đã khóa' : 'Cưỡng chế gán'}</span>
+                        <span>{isLocked ? 'Đã khóa' : (isFamilyMode ? 'Cưỡng chế gán cụm' : 'Cưỡng chế gán')}</span>
                       </button>
                     </div>
                   </div>
@@ -437,9 +560,9 @@ export default function PhanCongInspector({
               <button
                 style={{ padding: '0.45rem 1rem', fontSize: '0.84rem', fontWeight: 600, borderRadius: '6px', border: 'none', background: '#dc2626', color: '#fff', cursor: 'pointer' }}
                 onClick={() => {
-                  const { maLopHocPhan, maGiangVien } = confirmConflictModal;
+                  const { maGiangVien } = confirmConflictModal;
                   setConfirmConflictModal(null);
-                  onAssign(maLopHocPhan, maGiangVien, true);
+                  triggerAssign(maGiangVien, true);
                 }}
               >
                 Xác nhận cưỡng chế gán

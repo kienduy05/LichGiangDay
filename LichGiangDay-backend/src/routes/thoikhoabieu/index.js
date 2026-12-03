@@ -78,6 +78,18 @@ router.post('/bomon/assign-lecturer', thoiKhoaBieuController.assignLecturerToCla
 // POST /v1/api/thoikhoabieu/bomon/unassign-lecturer
 router.post('/bomon/unassign-lecturer', thoiKhoaBieuController.unassignLecturerFromClass);
 
+// 15a-1. Quét khả dụng GV cho cả Cụm lớp gia đình
+// GET /v1/api/thoikhoabieu/bomon/family-availability?maHocKy=...&familyKey=...
+router.get('/bomon/family-availability', thoiKhoaBieuController.getFamilyLecturerAvailability);
+
+// 15a-2. Phân công Giảng viên cho cả Cụm lớp
+// POST /v1/api/thoikhoabieu/bomon/assign-family
+router.post('/bomon/assign-family', thoiKhoaBieuController.assignLecturerToFamily);
+
+// 15a-3. Hủy phân công Giảng viên cho cả Cụm lớp
+// POST /v1/api/thoikhoabieu/bomon/unassign-family
+router.post('/bomon/unassign-family', thoiKhoaBieuController.unassignLecturerFromFamily);
+
 // 15b. Phân công Giảng viên tự động - Xem trước (Preview)
 // POST /v1/api/thoikhoabieu/bomon/auto-assign/preview
 router.post('/bomon/auto-assign/preview', thoiKhoaBieuController.autoAssignPreview);

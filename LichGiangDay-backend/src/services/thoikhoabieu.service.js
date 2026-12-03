@@ -1328,6 +1328,7 @@ class ThoiKhoaBieuService {
       const isLocked = c.TrangThaiPhanCong === 'Locked';
       return {
         ...c,
+        familyKey: this.getFamilyKey(c.MaLopHocPhan),
         schedules,
         hasSchedule,
         isPractical,
@@ -1392,6 +1393,12 @@ class ThoiKhoaBieuService {
       },
       classes: filteredList
     };
+  };
+
+  // Helper chuẩn hóa mã cụm lớp gia đình: IT0.016.2-1-1-25(N01.BT1) -> IT0.016.2-1-1-25(N01)
+  static getFamilyKey = (code) => {
+    if (!code) return '';
+    return String(code).trim().replace(/\.([a-zA-Z0-9_]+)\)$/, ')');
   };
 
   // ================================================================
@@ -1588,6 +1595,261 @@ class ThoiKhoaBieuService {
       targetSchedules,
       hasSchedule: targetSchedules.length > 0,
       isPracticalFlexible: targetSchedules.length === 0 && targetClass.LoaiHoc === 'TH',
+      availableCount: availableLecturers.length,
+      conflictedCount: conflictedLecturers.length,
+      availableLecturers,
+      conflictedLecturers
+    };
+  };
+
+  // ================================================================
+  // 11b. [BOMON ĐỘC QUYỀN] Quét khả dụng GV cho CẢ CỤM LỚP GIA ĐÌNH
+  // ================================================================
+  static getLecturerAvailabilityForFamily = async ({ maHocKy, familyKey, maBoMon } = {}) => {
+    if (!maHocKy || !maHocKy.trim()) {
+      throw new Error('Vui lòng chọn Học kỳ.');
+    }
+    if (!familyKey || !familyKey.trim()) {
+      throw new Error('Mã cụm lớp không được để trống.');
+    }
+    if (!maBoMon || !maBoMon.trim()) {
+      throw new Error('Không xác định được Bộ môn của người dùng.');
+    }
+
+    const cleanHocKy = maHocKy.trim();
+    const cleanFamilyKey = familyKey.trim();
+    const cleanBoMon = maBoMon.trim();
+
+    // 1. Lấy các lớp thuộc Bộ môn trong Học kỳ và lọc đúng cụm
+    const [allClassRows] = await db.query(`
+      SELECT
+        lhp.MaLopHocPhan,
+        lhp.TenLopHocPhan,
+        lhp.MaMonHoc,
+        mh.TenMonHoc,
+        mh.SoTinChi,
+        lhp.LoaiHoc,
+        lhp.SiSoDangKy,
+        lhp.SiSoDuKien,
+        lhp.MaBoMon,
+        lhp.MaHocKy,
+        lhp.MaGiangVien,
+        lhp.TrangThaiPhanCong,
+        DATE_FORMAT(lhp.NgayBatDau, '%Y-%m-%d') AS NgayBatDau,
+        DATE_FORMAT(lhp.NgayKetThuc, '%Y-%m-%d') AS NgayKetThuc,
+        gv.HoTen AS TenGiangVienHienTai
+      FROM LopHocPhan lhp
+      LEFT JOIN MonHoc mh ON lhp.MaMonHoc = mh.MaMonHoc
+      LEFT JOIN GiangVien gv ON lhp.MaGiangVien = gv.MaGiangVien
+      WHERE lhp.MaHocKy = ? AND lhp.MaBoMon = ?
+      ORDER BY lhp.MaLopHocPhan ASC
+    `, [cleanHocKy, cleanBoMon]);
+
+    const familyClasses = allClassRows.filter(c => this.getFamilyKey(c.MaLopHocPhan) === cleanFamilyKey);
+    if (familyClasses.length === 0) {
+      throw new Error(`Không tìm thấy cụm lớp '${cleanFamilyKey}' thuộc bộ môn của bạn.`);
+    }
+
+    const familyIds = familyClasses.map(c => c.MaLopHocPhan);
+
+    // 2. Lấy lịch TKB của tất cả lớp trong cụm
+    const [scheduleRows] = await db.query(`
+      SELECT
+        tkb.MaThoiKhoaBieu,
+        tkb.MaLopHocPhan,
+        tkb.ThuTrongTuan,
+        tkb.MaTiet,
+        tt.TenTiet,
+        tt.GioBatDau,
+        tt.GioKetThuc,
+        tkb.MaPhong,
+        ph.TenPhong,
+        ph.MaToaNha,
+        tn.TenToaNha,
+        tkb.NgayBatDau,
+        tkb.NgayKetThuc
+      FROM ThoiKhoaBieu tkb
+      JOIN TietHoc tt ON tkb.MaTiet = tt.MaTiet
+      JOIN PhongHoc ph ON tkb.MaPhong = ph.MaPhong
+      LEFT JOIN ToaNha tn ON ph.MaToaNha = tn.MaToaNha
+      WHERE tkb.MaLopHocPhan IN (?)
+      ORDER BY tkb.ThuTrongTuan ASC, tkb.MaTiet ASC
+    `, [familyIds]);
+
+    const schedMap = {};
+    for (const s of scheduleRows) {
+      if (!schedMap[s.MaLopHocPhan]) schedMap[s.MaLopHocPhan] = [];
+      schedMap[s.MaLopHocPhan].push(s);
+    }
+
+    const detailedClasses = familyClasses.map(c => {
+      const schedules = schedMap[c.MaLopHocPhan] || [];
+      const hasSchedule = schedules.length > 0;
+      const isLocked = c.TrangThaiPhanCong === 'Locked';
+      const canAssign = hasSchedule || c.LoaiHoc === 'TH';
+      return {
+        ...c,
+        schedules,
+        hasSchedule,
+        isLocked,
+        canAssign,
+        isAssignableNow: canAssign && !isLocked
+      };
+    });
+
+    const assignableClasses = detailedClasses.filter(c => c.isAssignableNow);
+    const eligibleClasses = detailedClasses.filter(c => c.canAssign);
+    const targetSchedules = [];
+    assignableClasses.forEach(c => {
+      c.schedules.forEach(s => {
+        targetSchedules.push({
+          ...s,
+          loaiHoc: c.LoaiHoc,
+          tenLopHocPhan: c.TenLopHocPhan
+        });
+      });
+    });
+
+    if (eligibleClasses.length === 0) {
+      return {
+        familyKey: cleanFamilyKey,
+        classes: detailedClasses,
+        targetSchedules: [],
+        hasSchedule: false,
+        isPracticalFlexible: false,
+        message: 'Cụm lớp này chưa được xếp lịch TKB nên chưa thể phân công giảng viên.',
+        availableLecturers: [],
+        conflictedLecturers: []
+      };
+    }
+
+    // 3. Lấy danh sách giảng viên Active của Bộ môn
+    const [lecturerRows] = await db.query(`
+      SELECT
+        gv.MaGiangVien,
+        gv.HoTen,
+        gv.Email,
+        gv.SoDienThoai,
+        gv.MaBoMon,
+        bm.TenBoMon
+      FROM GiangVien gv
+      LEFT JOIN BoMon bm ON gv.MaBoMon = bm.MaBoMon
+      WHERE gv.MaBoMon = ? AND gv.TrangThai = 'Active'
+      ORDER BY gv.HoTen ASC
+    `, [cleanBoMon]);
+
+    // 4. Lấy lịch của các GV trong học kỳ (loại trừ chính các lớp trong cụm này để hỗ trợ gán lại/đổi GV)
+    const [otherAssignedSchedules] = await db.query(`
+      SELECT
+        lhp.MaGiangVien,
+        lhp.MaLopHocPhan,
+        lhp.TenLopHocPhan,
+        mh.TenMonHoc,
+        tkb.ThuTrongTuan,
+        tkb.MaTiet,
+        tt.TenTiet,
+        tt.GioBatDau,
+        tt.GioKetThuc,
+        tkb.MaPhong,
+        ph.TenPhong,
+        tkb.NgayBatDau,
+        tkb.NgayKetThuc
+      FROM LopHocPhan lhp
+      JOIN ThoiKhoaBieu tkb ON lhp.MaLopHocPhan = tkb.MaLopHocPhan
+      JOIN TietHoc tt ON tkb.MaTiet = tt.MaTiet
+      JOIN PhongHoc ph ON tkb.MaPhong = ph.MaPhong
+      LEFT JOIN MonHoc mh ON lhp.MaMonHoc = mh.MaMonHoc
+      WHERE lhp.MaHocKy = ?
+        AND lhp.MaGiangVien IS NOT NULL
+        AND lhp.MaLopHocPhan NOT IN (?)
+    `, [cleanHocKy, familyIds]);
+
+    const schedulesByLecturer = {};
+    for (const item of otherAssignedSchedules) {
+      if (!schedulesByLecturer[item.MaGiangVien]) {
+        schedulesByLecturer[item.MaGiangVien] = [];
+      }
+      schedulesByLecturer[item.MaGiangVien].push(item);
+    }
+
+    const thuLabels = { 2: 'Thứ 2', 3: 'Thứ 3', 4: 'Thứ 4', 5: 'Thứ 5', 6: 'Thứ 6', 7: 'Thứ 7', 8: 'Chủ nhật' };
+    const availableLecturers = [];
+    const conflictedLecturers = [];
+
+    for (const gv of lecturerRows) {
+      const gvOtherSchedules = schedulesByLecturer[gv.MaGiangVien] || [];
+      const conflicts = [];
+      const seenConflict = new Set();
+
+      for (const tSlot of targetSchedules) {
+        for (const oSlot of gvOtherSchedules) {
+          if (tSlot.ThuTrongTuan === oSlot.ThuTrongTuan && tSlot.MaTiet === oSlot.MaTiet) {
+            const tStart = new Date(tSlot.NgayBatDau);
+            const tEnd = new Date(tSlot.NgayKetThuc);
+            const oStart = new Date(oSlot.NgayBatDau);
+            const oEnd = new Date(oSlot.NgayKetThuc);
+
+            if (tStart <= oEnd && tEnd >= oStart) {
+              const key = `${tSlot.MaLopHocPhan}_${oSlot.MaLopHocPhan}_${oSlot.ThuTrongTuan}_${oSlot.MaTiet}`;
+              if (!seenConflict.has(key)) {
+                seenConflict.add(key);
+                conflicts.push({
+                  targetClassCode: tSlot.MaLopHocPhan,
+                  conflictedWithClass: oSlot.TenLopHocPhan || oSlot.MaLopHocPhan,
+                  subjectName: oSlot.TenMonHoc,
+                  thuLabel: thuLabels[oSlot.ThuTrongTuan] || `Thứ ${oSlot.ThuTrongTuan}`,
+                  tietLabel: oSlot.TenTiet,
+                  roomName: oSlot.TenPhong,
+                  reason: `[${tSlot.loaiHoc}] Trùng với "${oSlot.TenLopHocPhan || oSlot.MaLopHocPhan}" (${thuLabels[oSlot.ThuTrongTuan]}, ${oSlot.TenTiet} tại P.${oSlot.TenPhong})`
+                });
+              }
+            }
+          }
+        }
+      }
+
+      const uniqueClassSet = new Set(gvOtherSchedules.map(s => s.MaLopHocPhan));
+      const assignedInFamilyCount = assignableClasses.filter(c => c.MaGiangVien === gv.MaGiangVien).length;
+      const isCurrentlyAssigned = assignableClasses.length > 0 && assignedInFamilyCount === assignableClasses.length;
+      const isPartiallyAssigned = assignedInFamilyCount > 0 && assignedInFamilyCount < assignableClasses.length;
+
+      const gvData = {
+        ...gv,
+        isCurrentlyAssigned,
+        isPartiallyAssigned,
+        assignedInFamilyCount,
+        currentClassCount: uniqueClassSet.size,
+        totalPeriodsPerWeek: gvOtherSchedules.length * 3,
+        conflictsCount: conflicts.length,
+        conflicts
+      };
+
+      if (conflicts.length === 0) {
+        availableLecturers.push(gvData);
+      } else {
+        conflictedLecturers.push(gvData);
+      }
+    }
+
+    availableLecturers.sort((a, b) => {
+      if (a.isCurrentlyAssigned) return -1;
+      if (b.isCurrentlyAssigned) return 1;
+      if (a.isPartiallyAssigned && !b.isPartiallyAssigned) return -1;
+      if (!a.isPartiallyAssigned && b.isPartiallyAssigned) return 1;
+      return a.totalPeriodsPerWeek - b.totalPeriodsPerWeek || a.HoTen.localeCompare(b.HoTen);
+    });
+
+    const hasSchedule = targetSchedules.length > 0;
+    const isPracticalFlexible = !hasSchedule && eligibleClasses.some(c => c.LoaiHoc === 'TH');
+
+    return {
+      familyKey: cleanFamilyKey,
+      classes: detailedClasses,
+      assignableCount: assignableClasses.length,
+      lockedCount: detailedClasses.filter(c => c.isLocked).length,
+      targetSchedules,
+      hasSchedule,
+      isPracticalFlexible,
       availableCount: availableLecturers.length,
       conflictedCount: conflictedLecturers.length,
       availableLecturers,
@@ -1922,6 +2184,150 @@ class ThoiKhoaBieuService {
     return {
       maLopHocPhan: maLopHocPhan.trim(),
       trangThaiPhanCong: 'Unassigned'
+    };
+  };
+
+  // ================================================================
+  // 15b. [BOMON ĐỘC QUYỀN] Phân công Giảng viên cho CẢ CỤM LỚP (Transaction)
+  // ================================================================
+  static assignLecturerToFamily = async ({ maHocKy, familyKey, maGiangVien, maBoMon, allowOverride = false } = {}) => {
+    if (!maHocKy || !maHocKy.trim()) throw new Error('Vui lòng chọn Học kỳ.');
+    if (!familyKey || !familyKey.trim()) throw new Error('Mã cụm lớp không được để trống.');
+    if (!maGiangVien || !maGiangVien.trim()) throw new Error('Vui lòng chọn Giảng viên cần phân công.');
+    if (!maBoMon || !maBoMon.trim()) throw new Error('Không xác định được Bộ môn của người dùng.');
+
+    const cleanHocKy = maHocKy.trim();
+    const cleanFamilyKey = familyKey.trim();
+    const cleanGvId = maGiangVien.trim();
+    const cleanBoMon = maBoMon.trim();
+
+    // 1. Kiểm tra giảng viên hợp lệ & Active
+    const [gvRows] = await db.query(
+      `SELECT MaGiangVien, HoTen, TrangThai FROM GiangVien WHERE MaGiangVien = ? LIMIT 1`,
+      [cleanGvId]
+    );
+    if (gvRows.length === 0) {
+      throw new Error(`Không tìm thấy giảng viên có mã '${cleanGvId}'.`);
+    }
+    const gv = gvRows[0];
+    if (gv.TrangThai !== 'Active') {
+      throw new Error(`Giảng viên '${gv.HoTen}' đang ở trạng thái '${gv.TrangThai}', không thể phân công.`);
+    }
+
+    // 2. Lấy toàn bộ các lớp trong cụm kèm trạng thái khả dụng
+    const availability = await this.getLecturerAvailabilityForFamily({
+      maHocKy: cleanHocKy,
+      familyKey: cleanFamilyKey,
+      maBoMon: cleanBoMon
+    });
+
+    const eligibleToUpdate = (availability.classes || []).filter(c => c.isAssignableNow);
+    const skippedLockedCount = (availability.classes || []).filter(c => c.isLocked).length;
+
+    if (eligibleToUpdate.length === 0) {
+      if (skippedLockedCount > 0) {
+        throw new Error(`Toàn bộ cụm lớp '${cleanFamilyKey}' đã được Phòng Đào Tạo KHÓA LỊCH. Không thể thay đổi phân công.`);
+      }
+      throw new Error(`Cụm lớp '${cleanFamilyKey}' chưa có lớp nào đủ điều kiện phân công (chưa xếp TKB).`);
+    }
+
+    // 3. Kiểm tra trùng lịch cả cụm nếu không allowOverride
+    if (!allowOverride) {
+      const conflicted = (availability.conflictedLecturers || []).find(c => c.MaGiangVien === cleanGvId);
+      if (conflicted) {
+        const firstConflict = conflicted.conflicts[0];
+        const err = new Error(
+          `Trùng lịch dạy: Giảng viên ${gv.HoTen} bị trùng ở lớp "${firstConflict.conflictedWithClass}" (${firstConflict.thuLabel}, ${firstConflict.tietLabel} tại P.${firstConflict.roomName}).`
+        );
+        err.statusCode = 409;
+        err.conflictDetails = conflicted.conflicts;
+        throw err;
+      }
+    }
+
+    // 4. Bulk update trong 1 Transaction
+    const idsToUpdate = eligibleToUpdate.map(c => c.MaLopHocPhan);
+    const conn = await db.getConnection();
+    await conn.beginTransaction();
+    try {
+      await conn.query(
+        `UPDATE LopHocPhan SET MaGiangVien = ?, TrangThaiPhanCong = 'Assigned' WHERE MaLopHocPhan IN (?)`,
+        [cleanGvId, idsToUpdate]
+      );
+      await conn.query(
+        `UPDATE BuoiHoc SET MaGiangVien = ? WHERE MaLopHocPhan IN (?)`,
+        [cleanGvId, idsToUpdate]
+      );
+      await conn.commit();
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+
+    return {
+      familyKey: cleanFamilyKey,
+      maGiangVien: gv.MaGiangVien,
+      tenGiangVien: gv.HoTen,
+      updatedCount: idsToUpdate.length,
+      skippedLockedCount,
+      updatedClassCodes: idsToUpdate
+    };
+  };
+
+  // ================================================================
+  // 15c. [BOMON ĐỘC QUYỀN] Hủy phân công Giảng viên cho CẢ CỤM LỚP
+  // ================================================================
+  static unassignLecturerFromFamily = async ({ maHocKy, familyKey, maBoMon } = {}) => {
+    if (!maHocKy || !maHocKy.trim()) throw new Error('Vui lòng chọn Học kỳ.');
+    if (!familyKey || !familyKey.trim()) throw new Error('Mã cụm lớp không được để trống.');
+    if (!maBoMon || !maBoMon.trim()) throw new Error('Không xác định được Bộ môn của người dùng.');
+
+    const cleanHocKy = maHocKy.trim();
+    const cleanFamilyKey = familyKey.trim();
+    const cleanBoMon = maBoMon.trim();
+
+    const [allClassRows] = await db.query(
+      `SELECT MaLopHocPhan, TrangThaiPhanCong FROM LopHocPhan WHERE MaHocKy = ? AND MaBoMon = ?`,
+      [cleanHocKy, cleanBoMon]
+    );
+
+    const familyClasses = allClassRows.filter(c => this.getFamilyKey(c.MaLopHocPhan) === cleanFamilyKey);
+    if (familyClasses.length === 0) {
+      throw new Error(`Không tìm thấy cụm lớp '${cleanFamilyKey}' thuộc bộ môn của bạn.`);
+    }
+
+    const unlockedIds = familyClasses.filter(c => c.TrangThaiPhanCong !== 'Locked').map(c => c.MaLopHocPhan);
+    const skippedLockedCount = familyClasses.length - unlockedIds.length;
+
+    if (unlockedIds.length === 0) {
+      throw new Error(`Toàn bộ cụm lớp '${cleanFamilyKey}' đã được Phòng Đào Tạo KHÓA LỊCH. Không thể hủy phân công.`);
+    }
+
+    const conn = await db.getConnection();
+    await conn.beginTransaction();
+    try {
+      await conn.query(
+        `UPDATE LopHocPhan SET MaGiangVien = NULL, TrangThaiPhanCong = 'Unassigned' WHERE MaLopHocPhan IN (?)`,
+        [unlockedIds]
+      );
+      await conn.query(
+        `UPDATE BuoiHoc SET MaGiangVien = NULL WHERE MaLopHocPhan IN (?)`,
+        [unlockedIds]
+      );
+      await conn.commit();
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+
+    return {
+      familyKey: cleanFamilyKey,
+      updatedCount: unlockedIds.length,
+      skippedLockedCount
     };
   };
 
