@@ -211,14 +211,21 @@ export default function LichGiangDayManagement() {
   // 1. Tải danh mục tra cứu ban đầu
   const fetchLookups = async () => {
     try {
-      const [hks, ks, bms, gvs, tns, phs] = await Promise.all([
+      const [hks, ks, bms, tns, phs] = await Promise.all([
         apiGetHocKyList().catch(() => []),
         apiGetKhoaList().catch(() => []),
         apiGetBoMonList().catch(() => []),
-        apiGetGiangVienList({ maBoMon: isBoMonRole ? scopedBoMonId : '' }).catch(() => []),
         apiGetToaNhaList().catch(() => []),
         apiGetPhongHocList().catch(() => [])
       ]);
+
+      const scopedBmObj = isBoMonRole
+        ? (bms || []).find(b => b.MaBoMon === scopedBoMonId)
+        : null;
+      const gvQuery = isBoMonRole
+        ? (scopedBmObj?.LaBoMonKhoa ? { maKhoa: scopedBmObj.MaKhoa } : { maBoMon: scopedBoMonId })
+        : {};
+      const gvs = await apiGetGiangVienList(gvQuery).catch(() => []);
 
       setHocKyList(hks || []);
       setKhoaList(ks || []);

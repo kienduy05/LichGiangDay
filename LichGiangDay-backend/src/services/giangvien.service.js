@@ -140,15 +140,18 @@ class GiangVienService {
       }
     }
 
-    // Validation 4: MaBoMon tồn tại (nếu có chọn)
+    // Validation 4: MaBoMon tồn tại (nếu có chọn) và không phải Bộ môn đóng vai trò Khoa
     const boMonValue = maBoMon && maBoMon.trim() !== '' ? maBoMon.trim() : null;
     if (boMonValue) {
       const [bmRows] = await db.query(
-        `SELECT MaBoMon FROM BoMon WHERE MaBoMon = ? LIMIT 1`,
+        `SELECT MaBoMon, TenBoMon, LaBoMonKhoa FROM BoMon WHERE MaBoMon = ? LIMIT 1`,
         [boMonValue]
       );
       if (bmRows.length === 0) {
         throw new Error(`Không tìm thấy bộ môn có mã '${boMonValue}'.`);
+      }
+      if (bmRows[0].LaBoMonKhoa) {
+        throw new Error(`Không thể gán giảng viên vào '${bmRows[0].TenBoMon}' (${boMonValue}) vì đây là Bộ môn đóng vai trò Khoa.`);
       }
     }
 
@@ -200,11 +203,14 @@ class GiangVienService {
 
     if (newBoMon) {
       const [bmRows] = await db.query(
-        `SELECT MaBoMon FROM BoMon WHERE MaBoMon = ? LIMIT 1`,
+        `SELECT MaBoMon, TenBoMon, LaBoMonKhoa FROM BoMon WHERE MaBoMon = ? LIMIT 1`,
         [newBoMon]
       );
       if (bmRows.length === 0) {
         throw new Error(`Không tìm thấy bộ môn có mã '${newBoMon}'.`);
+      }
+      if (bmRows[0].LaBoMonKhoa) {
+        throw new Error(`Không thể chuyển giảng viên sang '${bmRows[0].TenBoMon}' (${newBoMon}) vì đây là Bộ môn đóng vai trò Khoa.`);
       }
     }
 

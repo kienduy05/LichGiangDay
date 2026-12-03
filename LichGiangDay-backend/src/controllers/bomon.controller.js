@@ -72,7 +72,7 @@ class BoMonController {
   // 4. Tạo mới Bộ môn
   create = async (req, res, next) => {
     try {
-      const { maBoMon, tenBoMon, maKhoa } = req.body;
+      const { maBoMon, tenBoMon, maKhoa, laBoMonKhoa } = req.body;
 
       if (!maBoMon || !maBoMon.trim()) {
         return res.status(400).json({
@@ -90,7 +90,7 @@ class BoMonController {
         });
       }
 
-      const result = await BoMonService.create({ maBoMon, tenBoMon, maKhoa });
+      const result = await BoMonService.create({ maBoMon, tenBoMon, maKhoa, laBoMonKhoa });
       return res.status(201).json({
         status: 'success',
         code: 201,
@@ -110,7 +110,7 @@ class BoMonController {
   update = async (req, res, next) => {
     try {
       const { maBoMon } = req.params;
-      const { tenBoMon, maKhoa } = req.body;
+      const { tenBoMon, maKhoa, laBoMonKhoa } = req.body;
 
       if (!tenBoMon || !tenBoMon.trim()) {
         return res.status(400).json({
@@ -118,7 +118,7 @@ class BoMonController {
         });
       }
 
-      const result = await BoMonService.update(maBoMon, { tenBoMon, maKhoa });
+      const result = await BoMonService.update(maBoMon, { tenBoMon, maKhoa, laBoMonKhoa });
 
       return res.status(200).json({
         status: 'success',

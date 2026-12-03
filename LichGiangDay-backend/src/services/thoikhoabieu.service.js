@@ -969,8 +969,8 @@ class ThoiKhoaBieuService {
         bhParams.push(maKhoa.trim());
       }
       if (maBoMon && maBoMon.trim() !== '') {
-        bhSql += ` AND lhp.MaBoMon = ?`;
-        bhParams.push(maBoMon.trim());
+        bhSql += ` AND (lhp.MaBoMon = ? OR gv.MaBoMon = ? OR gvGoc.MaBoMon = ?)`;
+        bhParams.push(maBoMon.trim(), maBoMon.trim(), maBoMon.trim());
       }
       if (maGiangVien && maGiangVien.trim() !== '') {
         bhSql += ` AND (bh.MaGiangVien = ? OR bh.MaGiangVienGoc = ?)`;
@@ -1063,8 +1063,8 @@ class ThoiKhoaBieuService {
         tkbParams.push(maKhoa.trim());
       }
       if (maBoMon && maBoMon.trim() !== '') {
-        tkbSql += ` AND lhp.MaBoMon = ?`;
-        tkbParams.push(maBoMon.trim());
+        tkbSql += ` AND (lhp.MaBoMon = ? OR gv.MaBoMon = ?)`;
+        tkbParams.push(maBoMon.trim(), maBoMon.trim());
       }
       if (maGiangVien && maGiangVien.trim() !== '') {
         tkbSql += ` AND lhp.MaGiangVien = ?`;
@@ -1232,13 +1232,13 @@ class ThoiKhoaBieuService {
 
     // Lấy thông tin Bộ môn
     const [bmRows] = await db.query(`
-      SELECT bm.MaBoMon, bm.TenBoMon, bm.MaKhoa, k.TenKhoa
+      SELECT bm.MaBoMon, bm.TenBoMon, bm.MaKhoa, bm.LaBoMonKhoa, k.TenKhoa
       FROM BoMon bm
       JOIN Khoa k ON bm.MaKhoa = k.MaKhoa
       WHERE bm.MaBoMon = ? LIMIT 1
     `, [maBoMon.trim()]);
 
-    const boMonInfo = bmRows[0] || { MaBoMon: maBoMon, TenBoMon: maBoMon };
+    const boMonInfo = bmRows[0] || { MaBoMon: maBoMon, TenBoMon: maBoMon, LaBoMonKhoa: 0 };
 
     // 1. Lấy tất cả LHP thuộc Bộ môn trong học kỳ
     let sql = `
@@ -1372,10 +1372,18 @@ class ThoiKhoaBieuService {
       if (c.canAssign && c.MaGiangVien) assignedLecturerSet.add(c.MaGiangVien);
     });
 
-    const [totalGvRows] = await db.query(
-      `SELECT COUNT(*) AS total FROM GiangVien WHERE MaBoMon = ? AND TrangThai = 'Active'`,
-      [maBoMon.trim()]
-    );
+    const [totalGvRows] = boMonInfo.LaBoMonKhoa
+      ? await db.query(
+          `SELECT COUNT(*) AS total
+           FROM GiangVien gv
+           JOIN BoMon bm ON gv.MaBoMon = bm.MaBoMon
+           WHERE bm.MaKhoa = ? AND gv.TrangThai = 'Active'`,
+          [boMonInfo.MaKhoa]
+        )
+      : await db.query(
+          `SELECT COUNT(*) AS total FROM GiangVien WHERE MaBoMon = ? AND TrangThai = 'Active'`,
+          [maBoMon.trim()]
+        );
     const totalLecturersInDept = totalGvRows[0]?.total || 0;
 
     return {
@@ -1399,6 +1407,48 @@ class ThoiKhoaBieuService {
   static getFamilyKey = (code) => {
     if (!code) return '';
     return String(code).trim().replace(/\.([a-zA-Z0-9_]+)\)$/, ')');
+  };
+
+  // Helper lấy phạm vi giảng viên khả dụng theo Bộ môn (hoặc toàn Khoa nếu là Bộ môn đóng vai trò Khoa)
+  static getScopedActiveLecturers = async (maBoMon) => {
+    const [bmRows] = await db.query(
+      `SELECT MaBoMon, TenBoMon, MaKhoa, LaBoMonKhoa FROM BoMon WHERE MaBoMon = ? LIMIT 1`,
+      [maBoMon.trim()]
+    );
+    const bm = bmRows[0] || { MaBoMon: maBoMon.trim(), TenBoMon: maBoMon.trim(), MaKhoa: null, LaBoMonKhoa: 0 };
+    const isFacultyRole = Boolean(bm.LaBoMonKhoa);
+
+    const [lecturerRows] = isFacultyRole && bm.MaKhoa
+      ? await db.query(`
+          SELECT
+            gv.MaGiangVien,
+            gv.HoTen,
+            gv.Email,
+            gv.SoDienThoai,
+            gv.MaBoMon,
+            gv.TrangThai,
+            bm.TenBoMon
+          FROM GiangVien gv
+          JOIN BoMon bm ON gv.MaBoMon = bm.MaBoMon
+          WHERE bm.MaKhoa = ? AND gv.TrangThai = 'Active'
+          ORDER BY gv.HoTen ASC
+        `, [bm.MaKhoa])
+      : await db.query(`
+          SELECT
+            gv.MaGiangVien,
+            gv.HoTen,
+            gv.Email,
+            gv.SoDienThoai,
+            gv.MaBoMon,
+            gv.TrangThai,
+            bm.TenBoMon
+          FROM GiangVien gv
+          LEFT JOIN BoMon bm ON gv.MaBoMon = bm.MaBoMon
+          WHERE gv.MaBoMon = ? AND gv.TrangThai = 'Active'
+          ORDER BY gv.HoTen ASC
+        `, [maBoMon.trim()]);
+
+    return { boMon: bm, isFacultyRole, lecturerRows };
   };
 
   // ================================================================
@@ -1476,22 +1526,10 @@ class ThoiKhoaBieuService {
       };
     }
 
-    // 3. Lấy tất cả giảng viên thuộc Bộ môn đang Active
-    const [lecturerRows] = await db.query(`
-      SELECT
-        gv.MaGiangVien,
-        gv.HoTen,
-        gv.Email,
-        gv.SoDienThoai,
-        gv.MaBoMon,
-        bm.TenBoMon
-      FROM GiangVien gv
-      LEFT JOIN BoMon bm ON gv.MaBoMon = bm.MaBoMon
-      WHERE gv.MaBoMon = ? AND gv.TrangThai = 'Active'
-      ORDER BY gv.HoTen ASC
-    `, [maBoMon.trim()]);
+    // 3. Lấy tất cả giảng viên Active (theo Bộ môn hoặc toàn Khoa nếu là Bộ môn đóng vai trò Khoa)
+    const { lecturerRows } = await this.getScopedActiveLecturers(maBoMon);
 
-    // 4. Lấy tất cả các lịch học của TẤT CẢ giảng viên trong học kỳ này (ngoại trừ lớp mục tiêu)
+    // 4. Lấy tất cả lịch dạy của giảng viên trong học kỳ (cả TKB lẫn BuoiHoc tự đăng ký TH/dạy bù, toàn trường/Khoa)
     const [otherAssignedSchedules] = await db.query(`
       SELECT
         lhp.MaGiangVien,
@@ -1515,7 +1553,32 @@ class ThoiKhoaBieuService {
       WHERE lhp.MaHocKy = ?
         AND lhp.MaGiangVien IS NOT NULL
         AND lhp.MaLopHocPhan != ?
-    `, [targetClass.MaHocKy, maLopHocPhan.trim()]);
+      UNION ALL
+      SELECT
+        bh.MaGiangVien,
+        lhp.MaLopHocPhan,
+        lhp.TenLopHocPhan,
+        mh.TenMonHoc,
+        IF(DAYOFWEEK(bh.NgayHoc) = 1, 8, DAYOFWEEK(bh.NgayHoc)) AS ThuTrongTuan,
+        bh.MaTiet,
+        tt.TenTiet,
+        tt.GioBatDau,
+        tt.GioKetThuc,
+        bh.MaPhong,
+        ph.TenPhong,
+        bh.NgayHoc AS NgayBatDau,
+        bh.NgayHoc AS NgayKetThuc
+      FROM BuoiHoc bh
+      JOIN LopHocPhan lhp ON bh.MaLopHocPhan = lhp.MaLopHocPhan
+      JOIN TietHoc tt ON bh.MaTiet = tt.MaTiet
+      JOIN PhongHoc ph ON bh.MaPhong = ph.MaPhong
+      LEFT JOIN MonHoc mh ON lhp.MaMonHoc = mh.MaMonHoc
+      WHERE lhp.MaHocKy = ?
+        AND bh.MaThoiKhoaBieu IS NULL
+        AND (bh.TrangThai IS NULL OR bh.TrangThai NOT IN ('Absent', 'Cancelled'))
+        AND bh.MaGiangVien IS NOT NULL
+        AND lhp.MaLopHocPhan != ?
+    `, [targetClass.MaHocKy, maLopHocPhan.trim(), targetClass.MaHocKy, maLopHocPhan.trim()]);
 
     // Gom lịch theo MaGiangVien
     const schedulesByLecturer = {};
@@ -1723,22 +1786,10 @@ class ThoiKhoaBieuService {
       };
     }
 
-    // 3. Lấy danh sách giảng viên Active của Bộ môn
-    const [lecturerRows] = await db.query(`
-      SELECT
-        gv.MaGiangVien,
-        gv.HoTen,
-        gv.Email,
-        gv.SoDienThoai,
-        gv.MaBoMon,
-        bm.TenBoMon
-      FROM GiangVien gv
-      LEFT JOIN BoMon bm ON gv.MaBoMon = bm.MaBoMon
-      WHERE gv.MaBoMon = ? AND gv.TrangThai = 'Active'
-      ORDER BY gv.HoTen ASC
-    `, [cleanBoMon]);
+    // 3. Lấy danh sách giảng viên Active (theo Bộ môn hoặc toàn Khoa nếu là Bộ môn đóng vai trò Khoa)
+    const { lecturerRows } = await this.getScopedActiveLecturers(cleanBoMon);
 
-    // 4. Lấy lịch của các GV trong học kỳ (loại trừ chính các lớp trong cụm này để hỗ trợ gán lại/đổi GV)
+    // 4. Lấy lịch của các GV trong học kỳ (cả TKB lẫn BuoiHoc tự đăng ký TH/dạy bù, loại trừ chính các lớp trong cụm này)
     const [otherAssignedSchedules] = await db.query(`
       SELECT
         lhp.MaGiangVien,
@@ -1762,7 +1813,32 @@ class ThoiKhoaBieuService {
       WHERE lhp.MaHocKy = ?
         AND lhp.MaGiangVien IS NOT NULL
         AND lhp.MaLopHocPhan NOT IN (?)
-    `, [cleanHocKy, familyIds]);
+      UNION ALL
+      SELECT
+        bh.MaGiangVien,
+        lhp.MaLopHocPhan,
+        lhp.TenLopHocPhan,
+        mh.TenMonHoc,
+        IF(DAYOFWEEK(bh.NgayHoc) = 1, 8, DAYOFWEEK(bh.NgayHoc)) AS ThuTrongTuan,
+        bh.MaTiet,
+        tt.TenTiet,
+        tt.GioBatDau,
+        tt.GioKetThuc,
+        bh.MaPhong,
+        ph.TenPhong,
+        bh.NgayHoc AS NgayBatDau,
+        bh.NgayHoc AS NgayKetThuc
+      FROM BuoiHoc bh
+      JOIN LopHocPhan lhp ON bh.MaLopHocPhan = lhp.MaLopHocPhan
+      JOIN TietHoc tt ON bh.MaTiet = tt.MaTiet
+      JOIN PhongHoc ph ON bh.MaPhong = ph.MaPhong
+      LEFT JOIN MonHoc mh ON lhp.MaMonHoc = mh.MaMonHoc
+      WHERE lhp.MaHocKy = ?
+        AND bh.MaThoiKhoaBieu IS NULL
+        AND (bh.TrangThai IS NULL OR bh.TrangThai NOT IN ('Absent', 'Cancelled'))
+        AND bh.MaGiangVien IS NOT NULL
+        AND lhp.MaLopHocPhan NOT IN (?)
+    `, [cleanHocKy, familyIds, cleanHocKy, familyIds]);
 
     const schedulesByLecturer = {};
     for (const item of otherAssignedSchedules) {
@@ -1953,41 +2029,55 @@ class ThoiKhoaBieuService {
       throw new Error('Vui lòng chọn Học kỳ.');
     }
 
-    // 1. Lấy tất cả giảng viên trong bộ môn
-    const [lecturers] = await db.query(`
-      SELECT
-        gv.MaGiangVien,
-        gv.HoTen,
-        gv.Email,
-        gv.SoDienThoai,
-        gv.TrangThai
-      FROM GiangVien gv
-      WHERE gv.MaBoMon = ? AND gv.TrangThai = 'Active'
-      ORDER BY gv.HoTen ASC
-    `, [maBoMon.trim()]);
+    // 1. Lấy tất cả giảng viên (theo Bộ môn hoặc toàn Khoa nếu là Bộ môn đóng vai trò Khoa)
+    const { boMon, isFacultyRole, lecturerRows: lecturers } = await this.getScopedActiveLecturers(maBoMon);
 
-    // 2. Lấy tất cả các lớp đã phân công cho giảng viên trong kỳ
-    const [assignedSchedules] = await db.query(`
-      SELECT
-        lhp.MaGiangVien,
-        lhp.MaLopHocPhan,
-        lhp.TenLopHocPhan,
-        mh.TenMonHoc,
-        lhp.LoaiHoc,
-        mh.SoTinChi,
-        lhp.SiSoDangKy,
-        tkb.ThuTrongTuan,
-        tkb.MaTiet,
-        tt.TenTiet,
-        ph.TenPhong
-      FROM LopHocPhan lhp
-      LEFT JOIN MonHoc mh ON lhp.MaMonHoc = mh.MaMonHoc
-      LEFT JOIN ThoiKhoaBieu tkb ON lhp.MaLopHocPhan = tkb.MaLopHocPhan
-      LEFT JOIN TietHoc tt ON tkb.MaTiet = tt.MaTiet
-      LEFT JOIN PhongHoc ph ON tkb.MaPhong = ph.MaPhong
-      WHERE lhp.MaBoMon = ? AND lhp.MaHocKy = ? AND lhp.MaGiangVien IS NOT NULL
-      ORDER BY lhp.MaGiangVien ASC, lhp.MaLopHocPhan ASC
-    `, [maBoMon.trim(), maHocKy.trim()]);
+    // 2. Lấy tất cả các lớp đã phân công cho giảng viên trong kỳ (nếu đại diện Khoa thì tính tổng tải toàn Khoa)
+    const [assignedSchedules] = isFacultyRole && boMon.MaKhoa
+      ? await db.query(`
+          SELECT
+            lhp.MaGiangVien,
+            lhp.MaLopHocPhan,
+            lhp.TenLopHocPhan,
+            mh.TenMonHoc,
+            lhp.LoaiHoc,
+            mh.SoTinChi,
+            lhp.SiSoDangKy,
+            tkb.ThuTrongTuan,
+            tkb.MaTiet,
+            tt.TenTiet,
+            ph.TenPhong
+          FROM LopHocPhan lhp
+          JOIN BoMon bm ON lhp.MaBoMon = bm.MaBoMon
+          LEFT JOIN MonHoc mh ON lhp.MaMonHoc = mh.MaMonHoc
+          LEFT JOIN ThoiKhoaBieu tkb ON lhp.MaLopHocPhan = tkb.MaLopHocPhan
+          LEFT JOIN TietHoc tt ON tkb.MaTiet = tt.MaTiet
+          LEFT JOIN PhongHoc ph ON tkb.MaPhong = ph.MaPhong
+          WHERE bm.MaKhoa = ? AND lhp.MaHocKy = ? AND lhp.MaGiangVien IS NOT NULL
+          ORDER BY lhp.MaGiangVien ASC, lhp.MaLopHocPhan ASC
+        `, [boMon.MaKhoa, maHocKy.trim()])
+      : await db.query(`
+          SELECT
+            lhp.MaGiangVien,
+            lhp.MaLopHocPhan,
+            lhp.TenLopHocPhan,
+            mh.TenMonHoc,
+            lhp.LoaiHoc,
+            mh.SoTinChi,
+            lhp.SiSoDangKy,
+            tkb.ThuTrongTuan,
+            tkb.MaTiet,
+            tt.TenTiet,
+            ph.TenPhong
+          FROM LopHocPhan lhp
+          JOIN GiangVien gv ON lhp.MaGiangVien = gv.MaGiangVien
+          LEFT JOIN MonHoc mh ON lhp.MaMonHoc = mh.MaMonHoc
+          LEFT JOIN ThoiKhoaBieu tkb ON lhp.MaLopHocPhan = tkb.MaLopHocPhan
+          LEFT JOIN TietHoc tt ON tkb.MaTiet = tt.MaTiet
+          LEFT JOIN PhongHoc ph ON tkb.MaPhong = ph.MaPhong
+          WHERE (lhp.MaBoMon = ? OR gv.MaBoMon = ?) AND lhp.MaHocKy = ? AND lhp.MaGiangVien IS NOT NULL
+          ORDER BY lhp.MaGiangVien ASC, lhp.MaLopHocPhan ASC
+        `, [maBoMon.trim(), maBoMon.trim(), maHocKy.trim()]);
 
     // Gom dữ liệu theo Giảng viên
     const classesByGv = {};
@@ -2084,11 +2174,12 @@ class ThoiKhoaBieuService {
       throw new Error(`Thời khóa biểu của lớp '${targetClass.TenLopHocPhan || targetClass.MaLopHocPhan}' đã được Phòng Đào Tạo chốt và KHÓA LỊCH. Bộ môn không thể thay đổi phân công giảng viên.`);
     }
 
-    // 2. Xác thực Giảng viên thuộc Bộ môn & Active
+    // 2. Xác thực Giảng viên thuộc Bộ môn (hoặc cùng Khoa nếu là Bộ môn đóng vai trò Khoa) & Active
     const [gvRows] = await db.query(`
-      SELECT MaGiangVien, HoTen, MaBoMon, TrangThai
-      FROM GiangVien
-      WHERE MaGiangVien = ? LIMIT 1
+      SELECT gv.MaGiangVien, gv.HoTen, gv.MaBoMon, gv.TrangThai, bm.MaKhoa
+      FROM GiangVien gv
+      LEFT JOIN BoMon bm ON gv.MaBoMon = bm.MaBoMon
+      WHERE gv.MaGiangVien = ? LIMIT 1
     `, [maGiangVien.trim()]);
 
     if (gvRows.length === 0) {
@@ -2100,8 +2191,21 @@ class ThoiKhoaBieuService {
       throw new Error(`Giảng viên '${gv.HoTen}' đang ở trạng thái '${gv.TrangThai}', không thể phân công.`);
     }
 
-    // 3. Kiểm tra xung đột trùng lịch (nếu không allowOverride)
-    if (!allowOverride) {
+    const [bmTargetRows] = await db.query(
+      `SELECT MaKhoa, LaBoMonKhoa FROM BoMon WHERE MaBoMon = ? LIMIT 1`,
+      [maBoMon.trim()]
+    );
+    const bmTarget = bmTargetRows[0];
+    if (bmTarget?.LaBoMonKhoa) {
+      if (gv.MaKhoa !== bmTarget.MaKhoa) {
+        throw new Error(`Giảng viên '${gv.HoTen}' không thuộc Khoa quản lý của bộ môn này.`);
+      }
+    } else if (gv.MaBoMon !== maBoMon.trim()) {
+      throw new Error(`Giảng viên '${gv.HoTen}' không thuộc Bộ môn '${maBoMon.trim()}'.`);
+    }
+
+    // 3. Kiểm tra xung đột trùng lịch (luôn chặn khi trùng lịch)
+    {
       const availability = await ThoiKhoaBieuService.getLecturerAvailabilityForClass({
         maLopHocPhan: targetClass.MaLopHocPhan,
         maBoMon
@@ -2201,17 +2305,32 @@ class ThoiKhoaBieuService {
     const cleanGvId = maGiangVien.trim();
     const cleanBoMon = maBoMon.trim();
 
-    // 1. Kiểm tra giảng viên hợp lệ & Active
-    const [gvRows] = await db.query(
-      `SELECT MaGiangVien, HoTen, TrangThai FROM GiangVien WHERE MaGiangVien = ? LIMIT 1`,
-      [cleanGvId]
-    );
+    // 1. Kiểm tra giảng viên hợp lệ, Active và thuộc Bộ môn (hoặc cùng Khoa nếu là Bộ môn đóng vai trò Khoa)
+    const [gvRows] = await db.query(`
+      SELECT gv.MaGiangVien, gv.HoTen, gv.MaBoMon, gv.TrangThai, bm.MaKhoa
+      FROM GiangVien gv
+      LEFT JOIN BoMon bm ON gv.MaBoMon = bm.MaBoMon
+      WHERE gv.MaGiangVien = ? LIMIT 1
+    `, [cleanGvId]);
     if (gvRows.length === 0) {
       throw new Error(`Không tìm thấy giảng viên có mã '${cleanGvId}'.`);
     }
     const gv = gvRows[0];
     if (gv.TrangThai !== 'Active') {
       throw new Error(`Giảng viên '${gv.HoTen}' đang ở trạng thái '${gv.TrangThai}', không thể phân công.`);
+    }
+
+    const [bmTargetRows] = await db.query(
+      `SELECT MaKhoa, LaBoMonKhoa FROM BoMon WHERE MaBoMon = ? LIMIT 1`,
+      [cleanBoMon]
+    );
+    const bmTarget = bmTargetRows[0];
+    if (bmTarget?.LaBoMonKhoa) {
+      if (gv.MaKhoa !== bmTarget.MaKhoa) {
+        throw new Error(`Giảng viên '${gv.HoTen}' không thuộc Khoa quản lý của bộ môn này.`);
+      }
+    } else if (gv.MaBoMon !== cleanBoMon) {
+      throw new Error(`Giảng viên '${gv.HoTen}' không thuộc Bộ môn '${cleanBoMon}'.`);
     }
 
     // 2. Lấy toàn bộ các lớp trong cụm kèm trạng thái khả dụng
@@ -2231,8 +2350,8 @@ class ThoiKhoaBieuService {
       throw new Error(`Cụm lớp '${cleanFamilyKey}' chưa có lớp nào đủ điều kiện phân công (chưa xếp TKB).`);
     }
 
-    // 3. Kiểm tra trùng lịch cả cụm nếu không allowOverride
-    if (!allowOverride) {
+    // 3. Kiểm tra trùng lịch cả cụm (luôn chặn khi trùng lịch)
+    {
       const conflicted = (availability.conflictedLecturers || []).find(c => c.MaGiangVien === cleanGvId);
       if (conflicted) {
         const firstConflict = conflicted.conflicts[0];
@@ -3733,6 +3852,14 @@ class ThoiKhoaBieuService {
     const cleanMaHocKy = maHocKy.trim();
     const cleanMaBoMon = maBoMon.trim();
 
+    const [bmCheckRows] = await db.query(
+      `SELECT TenBoMon, LaBoMonKhoa FROM BoMon WHERE MaBoMon = ? LIMIT 1`,
+      [cleanMaBoMon]
+    );
+    if (bmCheckRows[0]?.LaBoMonKhoa) {
+      throw new Error(`'${bmCheckRows[0].TenBoMon}' là Bộ môn đóng vai trò Khoa — chỉ sử dụng phân công thủ công theo cụm/lớp, không áp dụng phân công tự động.`);
+    }
+
     // 1. Lấy danh sách Giảng viên đang Active của Bộ môn
     const [lecturers] = await db.query(`
       SELECT gv.MaGiangVien, gv.HoTen, gv.Email, gv.SoDienThoai
@@ -4246,6 +4373,14 @@ class ThoiKhoaBieuService {
 
     const cleanMaHocKy = maHocKy.trim();
     const cleanMaBoMon = maBoMon.trim();
+
+    const [bmCheckRows] = await db.query(
+      `SELECT TenBoMon, LaBoMonKhoa FROM BoMon WHERE MaBoMon = ? LIMIT 1`,
+      [cleanMaBoMon]
+    );
+    if (bmCheckRows[0]?.LaBoMonKhoa) {
+      throw new Error(`'${bmCheckRows[0].TenBoMon}' là Bộ môn đóng vai trò Khoa — chỉ sử dụng phân công thủ công theo cụm/lớp, không áp dụng phân công tự động.`);
+    }
 
     const conn = await db.getConnection();
     await conn.beginTransaction();

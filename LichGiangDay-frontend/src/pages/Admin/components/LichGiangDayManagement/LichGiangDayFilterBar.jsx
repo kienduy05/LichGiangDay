@@ -65,10 +65,13 @@ export default function LichGiangDayFilterBar({
     ? phongHocList.filter(p => p.MaToaNha === selectedToaNha)
     : phongHocList;
 
-  // Lọc danh sách giảng viên theo bộ môn đã chọn
-  const filteredGiangViens = (isBoMonRole ? scopedBoMonId : selectedBoMonId)
-    ? giangVienList.filter(g => g.MaBoMon === (isBoMonRole ? scopedBoMonId : selectedBoMonId))
-    : giangVienList;
+  // Lọc danh sách giảng viên theo bộ môn đã chọn (trừ Bộ môn đóng vai trò Khoa thì dùng GV toàn Khoa)
+  const scopedBmObj = isBoMonRole
+    ? boMonList.find(b => b.MaBoMon === scopedBoMonId)
+    : null;
+  const filteredGiangViens = isBoMonRole
+    ? (scopedBmObj?.LaBoMonKhoa ? giangVienList : giangVienList.filter(g => g.MaBoMon === scopedBoMonId))
+    : (selectedBoMonId ? giangVienList.filter(g => g.MaBoMon === selectedBoMonId) : giangVienList);
 
   // Lọc danh sách bộ môn theo khoa
   const filteredBoMons = selectedKhoaId
