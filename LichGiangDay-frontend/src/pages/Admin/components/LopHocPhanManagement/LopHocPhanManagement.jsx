@@ -559,18 +559,6 @@ export default function LopHocPhanManagement() {
         </div>
       )}
 
-      {/* Import/Export Toolbar */}
-      {hasPermission('LopHocPhan', 'CanCreate') && (
-        <LopHocPhanImportExport
-          filterHocKy={filterHocKy}
-          filterBoMon={selectedBoMonId}
-          importLoading={importLoading}
-          importResult={importResult}
-          onImport={handleImport}
-          onExport={handleExport}
-        />
-      )}
-
       {/* Main 2-Column Split Layout: TreeView (Left) + Content (Right) */}
       {!filterHocKy ? (
         <div className="admin-card" style={{ padding: '60px 20px', textAlign: 'center' }}>
