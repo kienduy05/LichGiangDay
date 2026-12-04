@@ -168,41 +168,56 @@ export default function GiangVienAssignMonHocModal({
   if (!isOpen) return null;
 
   return (
-    <div className="admin-modal-overlay" style={{ zIndex: 1100 }}>
+    <div className="modal-overlay" style={{ zIndex: 1100 }} onClick={() => !saving && onClose && onClose()}>
       <div
-        className="admin-modal-container"
+        className="modal-card"
+        onClick={(e) => e.stopPropagation()}
         style={{
-          maxWidth: '850px',
+          maxWidth: '880px',
           width: '95%',
           maxHeight: '90vh',
+          padding: 0,
+          overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column'
         }}
       >
         {/* 1. Modal Header */}
-        <div className="admin-modal-header" style={{ borderBottom: '1px solid #e2e8f0', padding: '16px 24px' }}>
+        <div
+          className="modal-header"
+          style={{
+            borderBottom: '1px solid #e2e8f0',
+            padding: '16px 24px',
+            marginBottom: 0,
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '12px'
+          }}
+        >
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
+                width: '34px',
+                height: '34px',
+                borderRadius: '10px',
                 background: '#eff6ff',
                 color: '#2563eb',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center'
+                justifyContent: 'center',
+                flexShrink: 0
               }}>
                 <BookOpen size={18} />
               </div>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#0f172a' }}>
+              <h3 className="modal-title" style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#0f172a' }}>
                 Phân Công Môn Học Giảng Dạy
               </h3>
             </div>
-            <div style={{ marginTop: '4px', fontSize: '0.86rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ marginTop: '6px', fontSize: '0.86rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <span>Giảng viên: <strong style={{ color: '#1e293b' }}>{giangVien?.HoTen}</strong> ({giangVien?.MaGiangVien})</span>
               {giangVien?.TenBoMon && (
-                <span className="gv-bomon-badge" style={{ fontSize: '0.76rem', padding: '1px 8px' }}>
+                <span className="gv-bomon-badge" style={{ fontSize: '0.76rem', padding: '2px 10px' }}>
                   {giangVien.TenBoMon}
                 </span>
               )}
@@ -210,9 +225,10 @@ export default function GiangVienAssignMonHocModal({
           </div>
           <button
             type="button"
-            className="admin-modal-close-btn"
+            className="modal-close-btn"
             onClick={onClose}
             disabled={saving}
+            title="Đóng"
           >
             <X size={20} />
           </button>
@@ -228,21 +244,21 @@ export default function GiangVienAssignMonHocModal({
           gap: '12px'
         }}>
           {/* Row 1: Search + Filters */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             {/* Search Box */}
-            <div style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
+            <div style={{ position: 'relative', flex: '1 1 240px', minWidth: '200px' }}>
               <Search
                 size={16}
                 color="#94a3b8"
-                style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }}
+                style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
               />
               <input
                 type="text"
-                className="admin-form-input"
+                className="modal-input"
                 placeholder="Tìm mã hoặc tên môn học..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ paddingLeft: '36px', height: '38px', borderRadius: '8px' }}
+                style={{ paddingLeft: '36px', paddingRight: searchTerm ? '30px' : '12px', height: '38px', borderRadius: '8px', width: '100%', boxSizing: 'border-box' }}
               />
               {searchTerm && (
                 <button
@@ -256,7 +272,10 @@ export default function GiangVienAssignMonHocModal({
                     background: 'none',
                     border: 'none',
                     color: '#94a3b8',
-                    cursor: 'pointer'
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: 0
                   }}
                 >
                   <X size={14} />
@@ -265,15 +284,15 @@ export default function GiangVienAssignMonHocModal({
             </div>
 
             {/* Filter Khoa */}
-            <div style={{ width: '180px' }}>
+            <div style={{ flex: '0 1 200px', minWidth: '165px' }}>
               <select
-                className="admin-form-select"
+                className="modal-input"
                 value={filterKhoa}
                 onChange={(e) => {
                   setFilterKhoa(e.target.value);
                   setFilterBoMon('');
                 }}
-                style={{ height: '38px', borderRadius: '8px' }}
+                style={{ height: '38px', borderRadius: '8px', width: '100%' }}
               >
                 <option value="">Tất cả các khoa</option>
                 {khoaList.map(k => (
@@ -283,12 +302,12 @@ export default function GiangVienAssignMonHocModal({
             </div>
 
             {/* Filter Bộ môn */}
-            <div style={{ width: '190px' }}>
+            <div style={{ flex: '0 1 210px', minWidth: '175px' }}>
               <select
-                className="admin-form-select"
+                className="modal-input"
                 value={filterBoMon}
                 onChange={(e) => setFilterBoMon(e.target.value)}
-                style={{ height: '38px', borderRadius: '8px' }}
+                style={{ height: '38px', borderRadius: '8px', width: '100%' }}
               >
                 <option value="">Tất cả bộ môn</option>
                 {boMonList
@@ -509,13 +528,15 @@ export default function GiangVienAssignMonHocModal({
         </div>
 
         {/* 5. Modal Footer */}
-        <div className="admin-modal-footer" style={{
+        <div className="modal-footer" style={{
           padding: '14px 24px',
+          marginTop: 0,
           borderTop: '1px solid #e2e8f0',
           background: '#ffffff',
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between'
+          justifyContent: 'space-between',
+          gap: '12px'
         }}>
           <div style={{ fontSize: '0.88rem', color: '#475569' }}>
             Đã tick chọn: <strong style={{ color: '#2563eb' }}>{selectedCodes.size}</strong> môn học
@@ -524,7 +545,7 @@ export default function GiangVienAssignMonHocModal({
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <button
               type="button"
-              className="admin-btn-secondary"
+              className="btn-cancel"
               onClick={onClose}
               disabled={saving}
             >
@@ -533,10 +554,10 @@ export default function GiangVienAssignMonHocModal({
 
             <button
               type="button"
-              className="admin-btn-primary"
+              className="btn-save"
               onClick={handleSave}
               disabled={saving}
-              style={{ minWidth: '130px' }}
+              style={{ minWidth: '136px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
             >
               {saving ? (
                 <>
