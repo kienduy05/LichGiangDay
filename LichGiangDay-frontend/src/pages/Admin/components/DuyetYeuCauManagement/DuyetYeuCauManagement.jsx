@@ -503,7 +503,7 @@ export default function DuyetYeuCauManagement() {
                     </td>
                     <td>
                       <div>
-                        <div className="dyc-lhp-name">{item.tenMonHoc}</div>
+                        <div className="dyc-lhp-name">{item.tenLopHocPhan || item.tenMonHoc}</div>
                         <div className="dyc-lhp-code">{item.maLopHocPhan}</div>
                       </div>
                     </td>
@@ -623,10 +623,13 @@ export default function DuyetYeuCauManagement() {
                   Lớp học phần & Giảng viên
                 </div>
                 <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f172a', margin: '0.2rem 0' }}>
-                  {inspectItem.tenMonHoc}
+                  {inspectItem.tenLopHocPhan || inspectItem.tenMonHoc}
                 </div>
                 <div style={{ fontSize: '0.8125rem', color: '#475569', marginBottom: '0.5rem' }}>
                   Mã LHP: <strong>{inspectItem.maLopHocPhan}</strong>
+                  {inspectItem.tenMonHoc && inspectItem.tenLopHocPhan && inspectItem.tenMonHoc !== inspectItem.tenLopHocPhan && (
+                    <> • Môn học: <strong>{inspectItem.tenMonHoc}</strong></>
+                  )}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8125rem', color: '#1e293b' }}>
                   <User size={14} color="#2563eb" />
@@ -913,10 +916,7 @@ export default function DuyetYeuCauManagement() {
                             </span>
                           </div>
                           <div style={{ fontSize: '0.8125rem', color: '#334155', fontWeight: 600, marginTop: '2px' }}>
-                            {rejectItem.tenMonHoc}
-                            {rejectItem.tenLopHocPhan && rejectItem.tenLopHocPhan !== rejectItem.tenMonHoc && (
-                              <span style={{ color: '#64748b', fontWeight: 400 }}> - {rejectItem.tenLopHocPhan}</span>
-                            )}
+                            {rejectItem.tenLopHocPhan || rejectItem.tenMonHoc}
                           </div>
                         </div>
                       </div>
