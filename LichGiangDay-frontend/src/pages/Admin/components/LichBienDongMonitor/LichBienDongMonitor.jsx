@@ -89,6 +89,7 @@ export const normalizeBienDong = (r) => {
     tenBoMon: r.TenBoMon || r.tenBoMon || '',
     maBoMon: r.MaBoMon || r.maBoMon || '',
     maLopHocPhan: r.MaLopHocPhan || r.maLopHocPhan || '',
+    tenLopHocPhan: r.TenLopHocPhan || r.tenLopHocPhan || '',
     tenMonHoc: r.TenMonHoc || r.tenMonHoc || r.TenLopHocPhan || '',
     giangVienGoc,
     thoiGianGoc,
@@ -214,7 +215,7 @@ export default function LichBienDongMonitor() {
       if (selectedStatus !== 'ALL' && item.trangThai !== selectedStatus) return false;
       if (searchTerm.trim()) {
         const kw = searchTerm.toLowerCase();
-        const m1 = item.tenMonHoc?.toLowerCase().includes(kw);
+        const m1 = item.tenMonHoc?.toLowerCase().includes(kw) || item.tenLopHocPhan?.toLowerCase().includes(kw);
         const m2 = item.maLopHocPhan?.toLowerCase().includes(kw);
         const m3 = item.giangVienGoc?.toLowerCase().includes(kw);
         const m4 = item.id?.toLowerCase().includes(kw);
@@ -604,7 +605,7 @@ export default function LichBienDongMonitor() {
                     <div style={{ fontSize: '0.71875rem', color: '#64748b' }}>{item.tenKhoa}</div>
                   </td>
                   <td>
-                    <div style={{ fontWeight: 600, color: '#0f172a' }}>{item.tenMonHoc}</div>
+                    <div style={{ fontWeight: 600, color: '#0f172a' }}>{item.tenLopHocPhan || item.tenMonHoc}</div>
                     <div style={{ fontSize: '0.71875rem', color: '#64748b' }}>{item.maLopHocPhan}</div>
                   </td>
                   <td>
@@ -683,7 +684,7 @@ export default function LichBienDongMonitor() {
                   Đơn vị đào tạo & Lớp học phần
                 </div>
                 <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f172a', margin: '0.2rem 0' }}>
-                  {detailItem.tenMonHoc}
+                  {detailItem.tenLopHocPhan || detailItem.tenMonHoc}
                 </div>
                 <div style={{ fontSize: '0.8125rem', color: '#475569' }}>
                   Khoa: <strong>{detailItem.tenKhoa}</strong> • Bộ môn: <strong>{detailItem.tenBoMon}</strong>
