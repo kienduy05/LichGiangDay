@@ -658,10 +658,12 @@ class YeuCauNghiService {
 
       const [ycnRows] = await connection.query(`
         SELECT ycn.*, bh.NgayHoc, bh.MaTiet, bh.MaPhong, bh.MaGiangVien AS MaGiangVienHienTai,
-               lhp.MaBoMon, lhp.TenLopHocPhan
+               lhp.MaBoMon, lhp.TenLopHocPhan,
+               gvDeXuat.HoTen AS TenGiangVienDeXuat
         FROM YeuCauNghi ycn
         JOIN BuoiHoc bh ON ycn.MaBuoiHoc = bh.MaBuoiHoc
         JOIN LopHocPhan lhp ON bh.MaLopHocPhan = lhp.MaLopHocPhan
+        LEFT JOIN GiangVien gvDeXuat ON ycn.MaGiangVienDeXuat = gvDeXuat.MaGiangVien
         WHERE ycn.MaYeuCauNghi = ?
         FOR UPDATE
       `, [maYeuCauNghi]);
@@ -736,6 +738,9 @@ class YeuCauNghiService {
 
         } else if (ycn.LoaiYeuCau === 'SUBSTITUTE') {
           // Dạy thay: MaGiangVienGoc = MaGiangVien, MaGiangVien = MaGiangVienDeXuat
+          const tenGvDayThay = ycn.TenGiangVienDeXuat
+            ? `${ycn.TenGiangVienDeXuat} (${ycn.MaGiangVienDeXuat})`
+            : ycn.MaGiangVienDeXuat;
           await connection.query(`
             UPDATE BuoiHoc 
             SET MaGiangVienGoc = MaGiangVien,
@@ -743,7 +748,7 @@ class YeuCauNghiService {
                 TrangThai = 'Substituted',
                 GhiChu = CONCAT('Dạy thay bởi ', ?)
             WHERE MaBuoiHoc = ?
-          `, [ycn.MaGiangVienDeXuat, ycn.MaGiangVienDeXuat, ycn.MaBuoiHoc]);
+          `, [ycn.MaGiangVienDeXuat, tenGvDayThay, ycn.MaBuoiHoc]);
 
           await connection.query(`
             UPDATE PhanCongDayThay 

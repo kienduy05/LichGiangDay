@@ -139,7 +139,10 @@ export default function LecturerClassDetailModal({
             {/* Trạng thái Buổi học */}
             {item.TrangThai && item.TrangThai !== 'Normal' && (
               <div style={{ marginBottom: '0.75rem', padding: '0.5rem 0.75rem', borderRadius: '6px', fontSize: '0.8125rem', background: '#fffbeb', border: '1px solid #fde68a', color: '#b45309' }}>
-                Trạng thái: <strong>{item.TrangThai}</strong> {item.GhiChu && `• ${item.GhiChu}`}
+                Trạng thái: <strong>{item.TrangThai}</strong>{' '}
+                {item.TrangThai === 'Substituted' && item.TenGiangVien
+                  ? `• Dạy thay bởi ${item.TenGiangVien}${item.MaGiangVien ? ` (${item.MaGiangVien})` : ''}`
+                  : (item.GhiChu && `• ${item.GhiChu}`)}
               </div>
             )}
 
