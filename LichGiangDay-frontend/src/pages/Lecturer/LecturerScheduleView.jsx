@@ -488,6 +488,7 @@ export default function LecturerScheduleView({ onBackHome }) {
           {onBackHome && (
             <button
               type="button"
+              className="lec-btn-back-home"
               onClick={onBackHome}
               style={{
                 display: 'inline-flex',
@@ -501,7 +502,9 @@ export default function LecturerScheduleView({ onBackHome }) {
                 fontWeight: 700,
                 fontSize: '0.8rem',
                 cursor: 'pointer',
-                marginRight: '0.5rem'
+                marginRight: '0.5rem',
+                whiteSpace: 'nowrap',
+                flexShrink: 0
               }}
               title="Quay lại Trang Chủ Giảng Viên"
             >

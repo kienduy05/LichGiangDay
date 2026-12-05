@@ -412,7 +412,7 @@ export default function KhoaManagement() {
                 <th>Tên Khoa</th>
                 <th style={{ width: '220px' }}>Trưởng Khoa</th>
                 <th style={{ width: '130px', textAlign: 'center' }}>Số Bộ Môn</th>
-                <th style={{ width: '180px', textAlign: 'center' }}>Thao Tác</th>
+                <th className="sticky-actions-col" style={{ width: '180px', textAlign: 'center' }}>Thao Tác</th>
               </tr>
             </thead>
             <tbody>
@@ -487,7 +487,7 @@ export default function KhoaManagement() {
                     </td>
 
                     {/* Thao tác */}
-                    <td>
+                    <td className="sticky-actions-col">
                       <div className="table-actions-group" style={{ justifyContent: 'center' }}>
                         {hasPermission('Khoa', 'CanUpdate') && (
                           <button

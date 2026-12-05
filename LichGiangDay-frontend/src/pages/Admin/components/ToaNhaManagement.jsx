@@ -263,7 +263,7 @@ export default function ToaNhaManagement() {
                 <th style={{ width: '180px' }}>Cơ Sở</th>
                 <th>Địa Chỉ</th>
                 <th style={{ width: '130px', textAlign: 'center' }}>Số Phòng Học</th>
-                <th style={{ width: '130px', textAlign: 'center' }}>Thao Tác</th>
+                <th className="sticky-actions-col" style={{ width: '130px', textAlign: 'center' }}>Thao Tác</th>
               </tr>
             </thead>
             <tbody>
@@ -315,7 +315,7 @@ export default function ToaNhaManagement() {
                         {item.SoPhongHoc || 0} phòng
                       </span>
                     </td>
-                    <td>
+                    <td className="sticky-actions-col">
                       <div className="table-actions-group" style={{ justifyContent: 'center' }}>
                         {hasPermission('ToaNha', 'CanUpdate') && (
                           <button 

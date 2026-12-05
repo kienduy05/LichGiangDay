@@ -707,3 +707,30 @@ select.filter-select:focus {
     grid-template-columns: 1fr;
   }
 }
+
+/* Sticky Action Column for Admin Data Tables */
+.custom-data-table th.sticky-actions-col,
+.custom-data-table td.sticky-actions-col {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  border-left: 1px solid #e2e8f0;
+  box-shadow: -4px 0 10px -2px rgba(15, 23, 42, 0.06);
+}
+
+.custom-data-table th.sticky-actions-col {
+  z-index: 12;
+  background-color: #f8fafc;
+}
+
+.custom-data-table td.sticky-actions-col {
+  background-color: #ffffff;
+}
+
+.custom-data-table tbody tr:hover td.sticky-actions-col {
+  background-color: #f8fafc;
+}
+
+.custom-data-table tbody tr.row-selected td.sticky-actions-col {
+  background-color: #f0f7ff;
+}

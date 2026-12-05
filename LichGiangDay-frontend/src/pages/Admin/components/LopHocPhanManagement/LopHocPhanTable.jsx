@@ -27,7 +27,7 @@ export default function LopHocPhanTable({
             <th style={{ width: '130px', textAlign: 'center' }}>Sĩ Số (ĐK/DK)</th>
             <th style={{ width: '150px' }}>Thời Gian</th>
             <th style={{ width: '110px', textAlign: 'center' }}>Lớp Ghép</th>
-            <th style={{ width: '110px', textAlign: 'center' }}>Hành Động</th>
+            <th className="sticky-actions-col" style={{ width: '110px', textAlign: 'center' }}>Hành Động</th>
           </tr>
         </thead>
         <tbody>
@@ -109,7 +109,7 @@ export default function LopHocPhanTable({
                 </td>
 
                 {/* 9. Thao tác */}
-                <td style={{ textAlign: 'center' }}>
+                <td className="sticky-actions-col" style={{ textAlign: 'center' }}>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     <button
                       type="button"
