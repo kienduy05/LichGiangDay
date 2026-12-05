@@ -56,7 +56,7 @@ export default function LopSinhVienTable({
             <th style={{ minWidth: '240px' }}>Lớp Sinh Viên</th>
             <th style={{ minWidth: '220px' }}>Khoa Quản Lý</th>
             <th style={{ width: '180px', textAlign: 'center' }}>Lớp Học Phần Tham Gia</th>
-            <th style={{ width: '120px', textAlign: 'center' }}>Hành Động</th>
+            <th className="sticky-actions-col" style={{ width: '120px', textAlign: 'center' }}>Hành Động</th>
           </tr>
         </thead>
         <tbody>
@@ -120,7 +120,7 @@ export default function LopSinhVienTable({
                 </td>
 
                 {/* 5. Thao tác */}
-                <td style={{ textAlign: 'center' }}>
+                <td className="sticky-actions-col" style={{ textAlign: 'center' }}>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     <button
                       type="button"

@@ -180,3 +180,27 @@
   gap: 8px;
   line-height: 1.5;
 }
+
+@media (max-width: 640px) {
+  .hk-filter-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .hk-card-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .hk-card-fields {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .hk-card-field:not(:last-child) {
+    border-right: none;
+    padding-right: 0;
+    border-bottom: 1px solid #f1f5f9;
+    padding-bottom: 8px;
+  }
+}

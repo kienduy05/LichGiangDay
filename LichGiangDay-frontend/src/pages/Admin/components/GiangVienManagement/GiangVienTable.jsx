@@ -61,7 +61,7 @@ export default function GiangVienTable({
             <th style={{ minWidth: '190px' }}>Thông Tin Liên Hệ</th>
             <th style={{ width: '130px', textAlign: 'center' }}>Tài Khoản</th>
             <th style={{ width: '120px', textAlign: 'center' }}>Trạng Thái</th>
-            <th style={{ width: '130px', textAlign: 'center' }}>Hành Động</th>
+            <th className="gv-sticky-actions-col" style={{ width: '130px', textAlign: 'center' }}>Hành Động</th>
           </tr>
         </thead>
         <tbody>
@@ -179,7 +179,7 @@ export default function GiangVienTable({
                 </td>
 
                 {/* 7. Thao tác */}
-                <td style={{ textAlign: 'center' }}>
+                <td className="gv-sticky-actions-col" style={{ textAlign: 'center' }}>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     <button
                       type="button"

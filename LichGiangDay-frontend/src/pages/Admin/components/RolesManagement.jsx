@@ -297,7 +297,7 @@ export default function RolesManagement() {
                 <th style={{ width: '130px' }}>Mã Nhóm</th>
                 <th>Mô Tả Chức Năng</th>
                 <th style={{ width: '160px', textAlign: 'center' }}>Số Người Dùng</th>
-                <th style={{ width: '130px', textAlign: 'center' }}>Thao Tác</th>
+                <th className="sticky-actions-col" style={{ width: '130px', textAlign: 'center' }}>Thao Tác</th>
               </tr>
             </thead>
             <tbody>
@@ -369,7 +369,7 @@ export default function RolesManagement() {
                         )}
                       </td>
 
-                      <td>
+                      <td className="sticky-actions-col">
                         <div className="table-actions-group" style={{ justifyContent: 'center' }}>
                           {hasPermission('Roles', 'CanUpdate') && (
                             <button 

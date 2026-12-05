@@ -469,6 +469,7 @@ export default function DuyetYeuCauManagement() {
             <div style={{ fontSize: '0.8125rem' }}>Không có đơn đề xuất nào phù hợp với bộ lọc hiện tại.</div>
           </div>
         ) : (
+          <>
           <div className="dyc-table-responsive">
             <table className="dyc-table">
               <thead>
@@ -592,6 +593,97 @@ export default function DuyetYeuCauManagement() {
               </tbody>
             </table>
           </div>
+
+          <div className="dyc-mobile-list">
+            {filteredRequests.map((item, idx) => (
+              <div key={`m-${item.id || 'item'}-${idx}`} className="dyc-mobile-card">
+                <div className="dyc-mobile-card-top">
+                  <div className="dyc-mobile-badges">
+                    <code className="dyc-code-badge">{item.id}</code>
+                    {renderTypeBadge(item.loaiYeuCau)}
+                  </div>
+                  {renderStatusBadge(item.trangThai)}
+                </div>
+
+                <div className="dyc-mobile-card-body">
+                  <div className="dyc-mobile-row">
+                    <span className="dyc-mobile-label">Giảng viên:</span>
+                    <span className="dyc-mobile-value">
+                      <strong>{item.tenGiangVien}</strong> ({item.maGiangVien})
+                    </span>
+                  </div>
+                  <div className="dyc-mobile-row">
+                    <span className="dyc-mobile-label">Lớp HP:</span>
+                    <span className="dyc-mobile-value">
+                      <strong>{item.tenLopHocPhan || item.tenMonHoc}</strong>
+                      {item.maLopHocPhan && <span className="dyc-mobile-sub"> • {item.maLopHocPhan}</span>}
+                    </span>
+                  </div>
+                  <div className="dyc-mobile-row">
+                    <span className="dyc-mobile-label">Thời gian gốc:</span>
+                    <span className="dyc-mobile-value">
+                      {item.ngayGoc} • {item.tietGoc} • {item.phongGoc}
+                    </span>
+                  </div>
+                  <div className="dyc-mobile-row">
+                    <span className="dyc-mobile-label">Đề xuất:</span>
+                    <span className="dyc-mobile-value">
+                      {item.loaiYeuCau === 'ABSENCE' && (
+                        <span style={{ color: '#e11d48', fontWeight: 700 }}>Báo nghỉ buổi học</span>
+                      )}
+                      {item.loaiYeuCau === 'SUBSTITUTE' && (
+                        <span style={{ color: '#7c3aed', fontWeight: 700 }}>
+                          Dạy thay: {item.tenGiangVienThay} ({item.maGiangVienThay})
+                        </span>
+                      )}
+                      {item.loaiYeuCau === 'SWAP' && (
+                        <span style={{ color: '#1d4ed8', fontWeight: 700 }}>
+                          Đổi sang: {item.ngayDeXuat} ({item.tietDeXuat} @ {item.phongDeXuat})
+                        </span>
+                      )}
+                      {item.loaiYeuCau === 'MAKEUP' && (
+                        <span style={{ color: '#059669', fontWeight: 700 }}>
+                          Dạy bù: {item.ngayDeXuat} ({item.tietDeXuat} @ {item.phongDeXuat})
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="dyc-mobile-actions">
+                  {item.trangThai === 'Pending' && (
+                    <>
+                      <button
+                        type="button"
+                        className="dyc-btn-action btn-approve"
+                        onClick={() => handleApprove(item)}
+                      >
+                        <Check size={14} />
+                        <span>Duyệt</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="dyc-btn-action btn-reject"
+                        onClick={() => handleOpenReject(item)}
+                      >
+                        <X size={14} />
+                        <span>Từ chối</span>
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="dyc-btn-action btn-inspect"
+                    onClick={() => handleOpenInspect(item)}
+                  >
+                    <FileText size={14} />
+                    <span>Chi tiết</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          </>
         )}
       </div>
 

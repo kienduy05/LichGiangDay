@@ -171,3 +171,22 @@
   line-height: 1.5;
   margin-bottom: 14px;
 }
+
+@media (max-width: 640px) {
+  .th-card-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .th-card-fields {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .th-card-field:not(:last-child) {
+    border-right: none;
+    padding-right: 0;
+    border-bottom: 1px solid #f1f5f9;
+    padding-bottom: 8px;
+  }
+}

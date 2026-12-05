@@ -462,7 +462,7 @@ export default function PhongHocManagement() {
                   <th style={{ width: '120px', textAlign: 'center' }}>Sức Chứa</th>
                   <th style={{ width: '180px' }}>Loại Phòng</th>
                   <th style={{ width: '150px', textAlign: 'center' }}>Trạng Thái</th>
-                  <th style={{ width: '130px', textAlign: 'center' }}>Thao Tác</th>
+                  <th className="sticky-actions-col" style={{ width: '130px', textAlign: 'center' }}>Thao Tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -532,7 +532,7 @@ export default function PhongHocManagement() {
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td className="sticky-actions-col">
                         <div className="table-actions-group" style={{ justifyContent: 'center' }}>
                           {hasPermission('PhongHoc', 'CanUpdate') && (
                             <button

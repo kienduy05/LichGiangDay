@@ -58,7 +58,7 @@ export default function MonHocTable({
             <th style={{ width: '120px', textAlign: 'center' }}>Số Tín Chỉ</th>
             <th style={{ width: '130px', textAlign: 'center' }}>Loại Môn</th>
             <th style={{ width: '140px', textAlign: 'center' }}>Lớp Học Phần</th>
-            <th style={{ width: '120px', textAlign: 'center' }}>Hành Động</th>
+            <th className="sticky-actions-col" style={{ width: '120px', textAlign: 'center' }}>Hành Động</th>
           </tr>
         </thead>
         <tbody>
@@ -147,7 +147,7 @@ export default function MonHocTable({
                 </td>
 
                 {/* 7. Thao tác */}
-                <td style={{ textAlign: 'center' }}>
+                <td className="sticky-actions-col" style={{ textAlign: 'center' }}>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     <button
                       type="button"

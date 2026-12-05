@@ -236,3 +236,39 @@
   align-items: center;
   gap: 8px;
 }
+
+@media (max-width: 768px) {
+  .mh-filter-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .mh-filter-select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .mh-detail-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .mh-card-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .mh-card-fields {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .mh-card-field:not(:last-child) {
+    border-right: none;
+    padding-right: 0;
+    border-bottom: 1px solid #f1f5f9;
+    padding-bottom: 8px;
+  }
+}

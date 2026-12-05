@@ -655,6 +655,94 @@ export default function LichBienDongMonitor() {
           </tbody>
         </table>
         </div>
+
+        <div className="lbd-mobile-list">
+          {loading ? (
+            <div style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
+                <RefreshCw size={18} className="animate-spin" color="#3b82f6" />
+                <span>Đang tải danh sách biến động lịch...</span>
+              </div>
+            </div>
+          ) : filteredData.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '2rem', color: '#64748b', fontSize: '0.875rem' }}>
+              Không tìm thấy biến động lịch nào phù hợp với bộ lọc hiện tại.
+            </div>
+          ) : (
+            filteredData.map((item, idx) => (
+              <div key={`m-${item.id || 'item'}-${idx}`} className="lbd-mobile-card">
+                <div className="lbd-mobile-card-top">
+                  <div className="lbd-mobile-badges">
+                    <span style={{ fontWeight: 700, color: '#2563eb', fontSize: '0.85rem' }}>{item.id}</span>
+                    {renderBadgeType(item.loaiBienDong)}
+                  </div>
+                  {renderBadgeStatus(item.trangThai, item.overdueWarning)}
+                </div>
+
+                <div className="lbd-mobile-card-body">
+                  <div className="lbd-mobile-row">
+                    <span className="lbd-mobile-label">Lớp HP:</span>
+                    <span className="lbd-mobile-value">
+                      <strong>{item.tenLopHocPhan || item.tenMonHoc}</strong>
+                      {item.maLopHocPhan && <span className="lbd-mobile-sub"> • {item.maLopHocPhan}</span>}
+                    </span>
+                  </div>
+                  <div className="lbd-mobile-row">
+                    <span className="lbd-mobile-label">Giảng viên:</span>
+                    <span className="lbd-mobile-value">
+                      <strong>{item.giangVienGoc}</strong>
+                      {item.thoiGianGoc && <span className="lbd-mobile-sub"> • {item.thoiGianGoc}</span>}
+                    </span>
+                  </div>
+                  <div className="lbd-mobile-row">
+                    <span className="lbd-mobile-label">Đơn vị:</span>
+                    <span className="lbd-mobile-value">
+                      {item.tenBoMon}{item.tenKhoa ? ` • ${item.tenKhoa}` : ''}
+                    </span>
+                  </div>
+                  <div className="lbd-mobile-row">
+                    <span className="lbd-mobile-label">Thay đổi:</span>
+                    <span
+                      className="lbd-mobile-value"
+                      style={{ fontWeight: 600, color: item.overdueWarning ? '#dc2626' : '#334155' }}
+                    >
+                      {item.chiTietThayDoi}
+                    </span>
+                  </div>
+                  {item.nguoiDuyet && (
+                    <div className="lbd-mobile-row">
+                      <span className="lbd-mobile-label">Duyệt bởi:</span>
+                      <span className="lbd-mobile-value">
+                        {item.nguoiDuyet}{item.ngayDuyet ? ` (${item.ngayDuyet})` : ''}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="lbd-mobile-actions">
+                  <button
+                    type="button"
+                    className="lbd-action-btn"
+                    onClick={() => setDetailItem(item)}
+                  >
+                    <Eye size={14} />
+                    <span>Xem chi tiết</span>
+                  </button>
+                  {!isBoMon && (item.trangThai === 'Approved' || item.trangThai === 'Confirmed') && (
+                    <button
+                      type="button"
+                      className="lbd-action-btn btn-revoke"
+                      onClick={() => handleOpenRevoke(item)}
+                    >
+                      <ShieldX size={14} />
+                      <span>Thu hồi</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
       </div>
 
       {/* =======================================================================

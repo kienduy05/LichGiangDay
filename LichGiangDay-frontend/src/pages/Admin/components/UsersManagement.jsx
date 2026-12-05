@@ -469,7 +469,7 @@ export default function UsersManagement() {
                   <th>Họ và Tên / Email</th>
                   <th style={{ width: '130px' }}>Nhóm Quyền</th>
                   <th style={{ width: '130px', textAlign: 'center' }}>Trạng Thái</th>
-                  <th style={{ width: '160px', textAlign: 'center' }}>Thao Tác</th>
+                  <th className="sticky-actions-col" style={{ width: '160px', textAlign: 'center' }}>Thao Tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -535,7 +535,7 @@ export default function UsersManagement() {
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td className="sticky-actions-col">
                         <div className="table-actions-group" style={{ justifyContent: 'center' }}>
                           {hasPermission('Users', 'CanUpdate') && (
                             <>

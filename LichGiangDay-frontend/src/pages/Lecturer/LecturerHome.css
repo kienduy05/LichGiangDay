@@ -735,3 +735,244 @@
   font-weight: 600;
   z-index: 2000;
 }
+
+/* ============================================================
+   RESPONSIVE (TABLET & MOBILE)
+   ============================================================ */
+@media (max-width: 960px) {
+  .lec-home-header {
+    padding: 0.75rem 1.25rem;
+  }
+
+  .lec-home-main {
+    padding: 1.5rem 1.25rem;
+    gap: 1.5rem;
+  }
+
+  .lec-hero-banner {
+    grid-template-columns: 1fr;
+    padding: 1.5rem;
+    gap: 1.25rem;
+  }
+
+  .lec-action-grid {
+    gap: 1.15rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .lec-home-header {
+    padding: 0.75rem 1rem;
+    gap: 0.75rem;
+  }
+
+  .lec-brand-subtitle {
+    display: none;
+  }
+
+  .lec-action-grid {
+    grid-template-columns: 1fr;
+    gap: 0.9rem;
+  }
+
+  .lec-action-card {
+    padding: 1.15rem;
+    gap: 1rem;
+  }
+
+  .card-icon-wrap {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+  }
+
+  .lec-warning-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1rem 1.15rem;
+    gap: 0.85rem;
+  }
+
+  .btn-resolve-makeup {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .lec-home-header {
+    padding: 0.65rem 0.85rem;
+  }
+
+  .lec-header-brand {
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  .lec-brand-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    flex-shrink: 0;
+  }
+
+  .lec-brand-title {
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+
+  .lec-header-actions {
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+
+  .lec-notif-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .lec-user-pill {
+    padding: 0.25rem 0.5rem;
+    gap: 0.45rem;
+  }
+
+  .lec-user-avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  .lec-user-role {
+    display: none;
+  }
+
+  .lec-logout-btn {
+    padding: 0.45rem 0.55rem;
+  }
+
+  .lec-logout-btn span {
+    display: none;
+  }
+
+  .lec-home-main {
+    padding: 1rem 0.75rem;
+    gap: 1rem;
+  }
+
+  .lec-hero-banner {
+    padding: 1.1rem;
+    border-radius: 14px;
+    gap: 1rem;
+  }
+
+  .lec-hero-text h2 {
+    font-size: 1.25rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .lec-hero-text p {
+    font-size: 0.85rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .lec-profile-chips {
+    gap: 0.45rem;
+  }
+
+  .lec-chip {
+    font-size: 0.75rem;
+    padding: 0.28rem 0.6rem;
+  }
+
+  .lec-summary-widget {
+    padding: 1rem;
+  }
+
+  .lec-class-count-large {
+    font-size: 1.85rem;
+  }
+
+  .card-title-row {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .card-content h3 {
+    font-size: 1rem;
+  }
+
+  .card-content p {
+    font-size: 0.8125rem;
+    margin: 0.25rem 0 0.75rem 0;
+  }
+
+  /* Modals on mobile */
+  .lec-modal-backdrop {
+    padding: 0.5rem;
+  }
+
+  .lec-modal-box {
+    max-height: 92vh;
+    border-radius: 14px;
+  }
+
+  .lec-modal-header {
+    padding: 0.9rem 1rem;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .lec-modal-header h3 {
+    font-size: 1rem;
+  }
+
+  .lec-modal-toolbar {
+    padding: 0.75rem 1rem;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
+  .filter-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .filter-group select {
+    flex: 1;
+    max-width: 65%;
+  }
+
+  .btn-refresh {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .lec-modal-body {
+    padding: 1rem;
+  }
+
+  .lec-table th,
+  .lec-table td {
+    padding: 0.6rem 0.55rem;
+    font-size: 0.78rem;
+  }
+
+  .notif-top {
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .lec-toast {
+    top: 0.75rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    font-size: 0.8125rem;
+    padding: 0.65rem 0.9rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .lec-user-details {
+    display: none;
+  }
+}

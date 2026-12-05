@@ -681,7 +681,7 @@ export default function BoMonManagement() {
                 <th style={{ width: '220px' }}>Trưởng Bộ Môn</th>
                 <th style={{ width: '110px', textAlign: 'center' }}>Giảng viên</th>
                 <th style={{ width: '110px', textAlign: 'center' }}>Môn học</th>
-                <th style={{ width: '120px', textAlign: 'center' }}>Thao tác</th>
+                <th className="sticky-actions-col" style={{ width: '120px', textAlign: 'center' }}>Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -813,7 +813,7 @@ export default function BoMonManagement() {
                     </td>
 
                     {/* Thao tác */}
-                    <td>
+                    <td className="sticky-actions-col">
                       <div className="table-actions-group" style={{ justifyContent: 'center' }}>
                         {hasPermission('BoMon', 'CanUpdate') && (
                           <button
