@@ -34,6 +34,7 @@ CREATE TABLE BoMon (
     TenBoMon       VARCHAR(150)   NOT NULL,
     MaKhoa         VARCHAR(10)     NOT NULL,
     MaTruongBoMon  VARCHAR(10)     NULL,
+    LaBoMonKhoa    TINYINT(1)      NOT NULL DEFAULT 0,
 
     CONSTRAINT PK_BoMon
         PRIMARY KEY (MaBoMon),
@@ -246,6 +247,30 @@ CREATE TABLE MonHoc (
 );
 
 
+CREATE TABLE GiangVien_MonHoc (
+    MaGiangVien    VARCHAR(10)     NOT NULL,
+    MaMonHoc       VARCHAR(10)     NOT NULL,
+    NgayTao        DATETIME        NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT PK_GiangVien_MonHoc
+        PRIMARY KEY (MaGiangVien, MaMonHoc),
+
+    INDEX IDX_GVMH_MonHoc (MaMonHoc),
+
+    CONSTRAINT FK_GVMH_GiangVien
+        FOREIGN KEY (MaGiangVien)
+        REFERENCES GiangVien (MaGiangVien)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    CONSTRAINT FK_GVMH_MonHoc
+        FOREIGN KEY (MaMonHoc)
+        REFERENCES MonHoc (MaMonHoc)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+);
+
+
 -- Khoa sinh vien (nien khoa K62..K65)
 CREATE TABLE KhoaSinhVien (
     MaKhoaSinhVien VARCHAR(10)  NOT NULL,
@@ -382,16 +407,24 @@ CREATE TABLE BuoiHoc (
     MaTiet             TINYINT         NOT NULL,
     MaPhong            VARCHAR(30)     NOT NULL,
     MaGiangVien        VARCHAR(10)     NOT NULL,
+    MaGiangVienGoc     VARCHAR(10)     NULL,
     LoaiBuoiHoc        VARCHAR(20)     NOT NULL DEFAULT 'Regular',
     TrangThai          VARCHAR(30)     NOT NULL DEFAULT 'Normal',
     MaBuoiHocGoc       VARCHAR(20)     NULL,
+    DaDayBu            TINYINT(1)      NOT NULL DEFAULT 0,
+    GhiChu             VARCHAR(255)    NULL,
+    NgayGocDoiCa       DATE            NULL,
+    MaTietGocDoiCa     TINYINT         NULL,
+    MaPhongGocDoiCa    VARCHAR(30)     NULL,
+    ThoiGianXacNhanCaDay DATETIME      NULL,
 
     CONSTRAINT PK_BuoiHoc
         PRIMARY KEY (MaBuoiHoc),
 
     CONSTRAINT FK_BuoiHoc_ThoiKhoaBieu
         FOREIGN KEY (MaThoiKhoaBieu)
-        REFERENCES ThoiKhoaBieu (MaThoiKhoaBieu),
+        REFERENCES ThoiKhoaBieu (MaThoiKhoaBieu)
+        ON DELETE CASCADE,
 
     CONSTRAINT FK_BuoiHoc_LopHocPhan
         FOREIGN KEY (MaLopHocPhan)
@@ -425,6 +458,11 @@ CREATE TABLE YeuCauNghi (
     MaGiangVien        VARCHAR(10)     NOT NULL,
     LoaiYeuCau         VARCHAR(10)     NOT NULL,
     LyDo               VARCHAR(255)   NOT NULL,
+    MinhChungUrl       VARCHAR(500)   NULL,
+    NgayDeXuat         DATE           NULL,
+    MaTietDeXuat       TINYINT        NULL,
+    MaPhongDeXuat      VARCHAR(30)    NULL,
+    MaGiangVienDeXuat  VARCHAR(10)    NULL,
     ThoiGianGui        DATETIME       NOT NULL,
     TrangThai          VARCHAR(20)     NOT NULL DEFAULT 'Pending',
     MaGiangVienDuyet   VARCHAR(10)     NULL,
@@ -649,8 +687,6 @@ ALTER TABLE GiangVien
     ADD COLUMN DinhMucGioChuan INT NULL,
     ADD CONSTRAINT CK_GiangVien_DinhMuc CHECK (DinhMucGioChuan IS NULL OR DinhMucGioChuan > 0);
 
-ALTER TABLE BuoiHoc
-    ADD COLUMN ThoiGianXacNhanCaDay DATETIME NULL;
 
 -- INDEX HO TRO KIEM TRA TRUNG (US-05)
 CREATE INDEX IX_ThoiKhoaBieu_Phong_Thu ON ThoiKhoaBieu (MaPhong, ThuTrongTuan, NgayBatDau, NgayKetThuc);
