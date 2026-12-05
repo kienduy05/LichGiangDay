@@ -212,3 +212,30 @@
   background: #f8fafc;
   color: var(--admin-text-main);
 }
+
+@media (max-width: 768px) {
+  .bomon-filter-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .bomon-khoa-select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .bomon-detail-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .bomon-tab-bar {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .bomon-tab-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}

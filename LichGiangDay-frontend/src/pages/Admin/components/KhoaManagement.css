@@ -132,3 +132,15 @@
   color: var(--admin-text-sub);
   margin-top: 2px;
 }
+
+@media (max-width: 768px) {
+  .khoa-detail-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .truongkhoa-cell {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

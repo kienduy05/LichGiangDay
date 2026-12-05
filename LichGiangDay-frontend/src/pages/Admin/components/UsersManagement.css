@@ -388,3 +388,24 @@
 .row-highlighted td {
   border-bottom-color: #bfdbfe !important;
 }
+
+@media (max-width: 768px) {
+  .filter-select-group {
+    width: 100%;
+  }
+
+  .filter-select {
+    width: 100%;
+  }
+
+  .filter-controls-right {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .treeview-panel {
+    max-height: 280px;
+    overflow-y: auto;
+  }
+}

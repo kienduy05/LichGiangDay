@@ -666,4 +666,69 @@
   color: #1e293b;
 }
 
+@media (max-width: 1024px) {
+  .import-class-main-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .import-schedules-sublist {
+    padding: 12px;
+  }
+
+  .import-schedule-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+@media (max-width: 768px) {
+  .import-tkb-container {
+    padding: 12px;
+  }
+
+  .import-tkb-card {
+    padding: 14px;
+  }
+
+  .import-tkb-controls-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .import-filter-toolbar {
+    gap: 10px;
+  }
+
+  .import-search-box,
+  .import-search-input {
+    width: 100% !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .import-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .import-dropzone {
+    padding: 20px 14px;
+  }
+
+  .import-class-main-row,
+  .import-schedule-row {
+    grid-template-columns: 1fr;
+  }
+
+  .import-modal-card {
+    padding: 20px 16px;
+  }
+
+  .import-modal-stats-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
 

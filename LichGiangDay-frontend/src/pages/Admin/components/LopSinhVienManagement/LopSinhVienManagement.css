@@ -159,3 +159,34 @@
   color: #94a3b8;
   font-weight: 400;
 }
+
+@media (max-width: 768px) {
+  .lsv-filter-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .lsv-filter-select {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .lsv-card-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .lsv-card-fields {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .lsv-card-field:not(:last-child) {
+    border-right: none;
+    padding-right: 0;
+    border-bottom: 1px solid #f1f5f9;
+    padding-bottom: 8px;
+  }
+}

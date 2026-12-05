@@ -216,3 +216,27 @@
 .lhp-assign-btn.unassign:hover {
   background: #ffedd5;
 }
+
+@media (max-width: 768px) {
+  .lhp-filter-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .lhp-filter-select {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .lhp-card-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .lhp-card-body {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
