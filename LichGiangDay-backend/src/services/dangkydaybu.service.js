@@ -55,9 +55,37 @@ class DangKyDayBuService {
   };
 
   /**
-   * Lấy danh sách phòng trống trong 7 ngày
+   * Kiểm tra giảng viên có bị trùng lịch dạy vào ngày & ca (tiết) cụ thể không
+   */
+  static checkLecturerScheduleConflict = async (maGiangVien, ngayHoc, maTiet) => {
+    if (!maGiangVien || !ngayHoc || !maTiet) return null;
+    const tietInfo = await ConflictService.getTietHocInfo(maTiet);
+    if (!tietInfo) return null;
+
+    const [gvClashes] = await db.query(`
+      SELECT bh.MaBuoiHoc, bh.MaLopHocPhan, lhp.TenLopHocPhan, th.TenTiet, ph.TenPhong
+      FROM BuoiHoc bh
+      JOIN TietHoc th ON bh.MaTiet = th.MaTiet
+      LEFT JOIN LopHocPhan lhp ON bh.MaLopHocPhan = lhp.MaLopHocPhan
+      LEFT JOIN PhongHoc ph ON bh.MaPhong = ph.MaPhong
+      WHERE bh.MaGiangVien = ?
+        AND bh.NgayHoc = ?
+        AND bh.TrangThai NOT IN ('Absent', 'Swapped', 'Cancelled')
+        AND (th.GioBatDau < ? AND ? < th.GioKetThuc)
+      LIMIT 1
+    `, [maGiangVien, ngayHoc, tietInfo.GioKetThuc, tietInfo.GioBatDau]);
+
+    if (gvClashes.length === 0) return null;
+    const c = gvClashes[0];
+    return `Bạn đã có lịch dạy lớp "${c.TenLopHocPhan || c.MaLopHocPhan}" vào ${c.TenTiet} tại phòng ${c.TenPhong || 'N/A'} trong ngày này.`;
+  };
+
+  /**
+   * Lấy danh sách phòng trống trong 7 ngày (kèm cảnh báo trùng lịch giảng viên)
    */
   static getPhongTrong = async (user, { maBuoiHoc, tuNgay, maTiet }) => {
+    const scope = await getUserScope(user);
+
     // 1. Lấy thông tin lớp học phần từ maBuoiHoc
     let maLopHocPhan = null;
     if (maBuoiHoc) {
@@ -75,6 +103,12 @@ class DangKyDayBuService {
       searchStartDate = minDate.toISOString().slice(0, 10);
     }
 
+    const lecturerConflict = await this.checkLecturerScheduleConflict(
+      scope.maGiangVien,
+      searchStartDate,
+      maTiet
+    );
+
     const availableSlots = await ConflictService.findAvailableRooms({
       maLopHocPhan,
       tuNgay: searchStartDate,
@@ -82,7 +116,10 @@ class DangKyDayBuService {
       maTiet: maTiet ? parseInt(maTiet, 10) : null
     });
 
-    return availableSlots;
+    return {
+      rooms: availableSlots,
+      lecturerConflict
+    };
   };
 
   /**
@@ -422,29 +459,11 @@ class DangKyDayBuService {
     }
 
     // Kiểm tra xem Giảng viên đã bị trùng lịch dạy lớp khác vào (searchStartDate, maTiet) chưa
-    let lecturerConflict = null;
-    if (searchStartDate && maTiet) {
-      const tietInfo = await ConflictService.getTietHocInfo(maTiet);
-      if (tietInfo) {
-        const [gvClashes] = await db.query(`
-          SELECT bh.MaBuoiHoc, bh.MaLopHocPhan, lhp.TenLopHocPhan, th.TenTiet, ph.TenPhong
-          FROM BuoiHoc bh
-          JOIN TietHoc th ON bh.MaTiet = th.MaTiet
-          LEFT JOIN LopHocPhan lhp ON bh.MaLopHocPhan = lhp.MaLopHocPhan
-          LEFT JOIN PhongHoc ph ON bh.MaPhong = ph.MaPhong
-          WHERE bh.MaGiangVien = ?
-            AND bh.NgayHoc = ?
-            AND bh.TrangThai NOT IN ('Absent', 'Swapped', 'Cancelled')
-            AND (th.GioBatDau < ? AND ? < th.GioKetThuc)
-          LIMIT 1
-        `, [scope.maGiangVien, searchStartDate, tietInfo.GioKetThuc, tietInfo.GioBatDau]);
-
-        if (gvClashes.length > 0) {
-          const c = gvClashes[0];
-          lecturerConflict = `Bạn đã có lịch dạy lớp "${c.TenLopHocPhan || c.MaLopHocPhan}" vào ${c.TenTiet} tại phòng ${c.TenPhong || 'N/A'} trong ngày này.`;
-        }
-      }
-    }
+    const lecturerConflict = await this.checkLecturerScheduleConflict(
+      scope.maGiangVien,
+      searchStartDate,
+      maTiet
+    );
 
     const rooms = await ConflictService.findAvailableRooms({
       maLopHocPhan,

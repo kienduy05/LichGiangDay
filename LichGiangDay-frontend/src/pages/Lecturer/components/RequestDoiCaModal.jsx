@@ -42,14 +42,15 @@ export default function RequestDoiCaModal({ isOpen, onClose, classItem, onSucces
     setSelectedRoom(null);
 
     try {
-      const rooms = await apiGetPhongTrongDayBu({
+      const res = await apiGetPhongTrongDayBu({
         maBuoiHoc: classItem.MaBuoiHoc,
         tuNgay: ngay,
         maTiet: tiet
       });
+      const rooms = Array.isArray(res) ? res : (res?.rooms || []);
 
       // Lọc các phòng đúng ngày và tiết đã chọn
-      const filtered = (rooms || []).filter(
+      const filtered = rooms.filter(
         r => r.ngayHoc === ngay && String(r.maTiet) === String(tiet)
       );
       setAvailableRooms(filtered);

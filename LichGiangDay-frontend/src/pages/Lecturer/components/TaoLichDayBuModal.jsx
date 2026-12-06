@@ -21,6 +21,7 @@ export default function TaoLichDayBuModal({ isOpen, onClose, defaultClass = null
   const [selectedRoom, setSelectedRoom] = useState(null);
   const [selectedBuilding, setSelectedBuilding] = useState('ALL');
   const [searchRoomText, setSearchRoomText] = useState('');
+  const [lecturerConflict, setLecturerConflict] = useState(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -61,17 +62,20 @@ export default function TaoLichDayBuModal({ isOpen, onClose, defaultClass = null
     }
 
     setError('');
+    setLecturerConflict(null);
     setLoadingRooms(true);
     setStep(3);
 
     try {
-      const rooms = await apiGetPhongTrongDayBu({
+      const res = await apiGetPhongTrongDayBu({
         maBuoiHoc: selectedCaNghi?.MaBuoiHoc,
         tuNgay: ngayDayBu,
         maTiet: maTietDayBu
       });
+      const rooms = Array.isArray(res) ? res : (res?.rooms || []);
+      setLecturerConflict(res?.lecturerConflict || null);
       // Lọc các phòng đúng ngày đã chọn
-      const filtered = (rooms || []).filter(r => r.ngayHoc === ngayDayBu && String(r.maTiet) === String(maTietDayBu));
+      const filtered = rooms.filter(r => r.ngayHoc === ngayDayBu && String(r.maTiet) === String(maTietDayBu));
       setAvailableRooms(filtered);
       setSelectedBuilding('ALL');
       setSearchRoomText('');
@@ -389,6 +393,13 @@ export default function TaoLichDayBuModal({ isOpen, onClose, defaultClass = null
                 )}
               </div>
 
+              {lecturerConflict && (
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '0.75rem 1rem', color: '#b91c1c', fontSize: '0.82rem', marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <AlertCircle size={17} style={{ flexShrink: 0 }} />
+                  <span><strong>Cảnh báo trùng lịch giảng viên:</strong> {lecturerConflict} Vui lòng chọn ngày hoặc ca khác.</span>
+                </div>
+              )}
+
               {loadingRooms ? (
                 <div style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>
                   <Loader2 size={26} className="animate-spin" style={{ margin: '0 auto 0.5rem auto', color: '#059669' }} />
@@ -564,9 +575,20 @@ export default function TaoLichDayBuModal({ isOpen, onClose, defaultClass = null
                 </button>
                 <button
                   type="button"
-                  disabled={!selectedRoom || submitting}
+                  disabled={!selectedRoom || submitting || Boolean(lecturerConflict)}
                   onClick={handleConfirmSubmit}
-                  style={{ padding: '0.65rem 1.4rem', background: '#059669', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: selectedRoom && !submitting ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', gap: '0.45rem' }}
+                  style={{
+                    padding: '0.65rem 1.4rem',
+                    background: (!selectedRoom || submitting || lecturerConflict) ? '#cbd5e1' : '#059669',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontWeight: 700,
+                    cursor: (!selectedRoom || submitting || lecturerConflict) ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.45rem'
+                  }}
                 >
                   {submitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
                   <span>Xác nhận đăng ký dạy bù</span>
